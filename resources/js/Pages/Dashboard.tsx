@@ -2,13 +2,12 @@ import AppLayout from "@/Layouts/AppLayout";
 import {
     Users,
     FileCheck,
-    UserCheck,
     TrendingUp,
     Calendar,
     Clock,
     Activity,
     Layers,
-    Briefcase, // استيراد أيكون الحقيبة
+    Briefcase,
 } from "lucide-react";
 import { Link } from "@inertiajs/react";
 
@@ -16,6 +15,7 @@ type Group = {
     id: number;
     name: string;
     customers_count?: number;
+    unpaid_customers_count?: number; // عملاء لم يدفعوا
 };
 
 type Visa = {
@@ -34,7 +34,7 @@ type Bag = {
 type Props = {
     groups: Group[];
     visas: Visa[];
-    bags: Bag[]; // استقبال الحقائب هنا
+    bags: Bag[];
 };
 
 export default function Dashboard({ groups, visas, bags = [] }: Props) {
@@ -225,7 +225,7 @@ export default function Dashboard({ groups, visas, bags = [] }: Props) {
                     </div>
                 </div>
 
-                {/* ===== ALL BAGS (قسم الحقائب المضاف حديثاً) ===== */}
+                {/* ===== ALL BAGS ===== */}
                 <div className="bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-6 shadow-sm">
                     <div className="flex items-center justify-between mb-5">
                         <h3 className="font-black text-lg flex items-center gap-2">
@@ -285,26 +285,48 @@ export default function Dashboard({ groups, visas, bags = [] }: Props) {
                         </p>
                     ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                            {groups.map((g) => (
-                                <Link
-                                    key={g.id}
-                                    href={route("groups.show", g.id)}
-                                    className="block bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-100 dark:border-zinc-800/60 rounded-xl p-4 hover:border-purple-300 dark:hover:border-purple-900/80 transition-all duration-200 hover:shadow-md"
-                                >
-                                    <p className="font-bold text-zinc-900 dark:text-white truncate">
-                                        {g.name}
-                                    </p>
+                            {groups.map((g) => {
+                                const total = g.customers_count ?? 0;
+                                const unpaid = g.unpaid_customers_count ?? 0;
 
-                                    <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-zinc-200/60 dark:border-zinc-800/60">
-                                        <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                                            عدد العملاء:
-                                        </span>
-                                        <span className="text-xs font-black bg-zinc-200/60 dark:bg-zinc-800 px-2 py-0.5 rounded text-zinc-700 dark:text-zinc-300">
-                                            {g.customers_count ?? 0}
-                                        </span>
-                                    </div>
-                                </Link>
-                            ))}
+                                return (
+                                    <Link
+                                        key={g.id}
+                                        href={route("groups.show", g.id)}
+                                        className="block bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-100 dark:border-zinc-800/60 rounded-xl p-4 hover:border-purple-300 dark:hover:border-purple-900/80 transition-all duration-200 hover:shadow-md"
+                                    >
+                                        <p className="font-bold text-zinc-900 dark:text-white truncate">
+                                            {g.name}
+                                        </p>
+
+                                        <div className="mt-3 pt-2.5 border-t border-zinc-200/60 dark:border-zinc-800/60 space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                                                    عدد العملاء:
+                                                </span>
+                                                <span className="text-xs font-black bg-zinc-200/60 dark:bg-zinc-800 px-2 py-0.5 rounded text-zinc-700 dark:text-zinc-300">
+                                                    {total}
+                                                </span>
+                                            </div>
+
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                                                    لم يدفعوا:
+                                                </span>
+                                                <span
+                                                    className={`text-xs font-black px-2 py-0.5 rounded ${
+                                                        unpaid > 0
+                                                            ? "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400"
+                                                            : "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                                    }`}
+                                                >
+                                                    {unpaid}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </Link>
+                                );
+                            })}
                         </div>
                     )}
                 </div>

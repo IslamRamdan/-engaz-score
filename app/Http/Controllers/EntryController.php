@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Company;
 use App\Models\Entry;
 use App\Models\Customer;
 use App\Models\Group;
@@ -19,14 +20,25 @@ class EntryController extends Controller
             ->latest()
             ->get();
 
-        // return $entries;
-        // $customers = Customer::all();
+        $companyId = auth()->user()?->company_id;
+
+        $customers = Customer::query()
+            ->when($companyId, fn($q) => $q->where('company_id', $companyId))
+            ->with('groups')
+            ->withCount('entries')
+            ->withSum('entries', 'credit')
+            ->withSum('entries', 'debit')
+            ->withSum('dues', 'amount')
+            ->orderBy('name_ar')
+            ->get();
+
+
         $treasuries = Treasury::all();
         $paymentMethods = PaymentMethod::all();
 
         return Inertia::render('Entries/Index', [
             'entries' => $entries,
-            // 'customers' => $customers,
+            'customers' => $customers,
             'treasuries' => $treasuries,
             'paymentMethods' => $paymentMethods,
         ]);

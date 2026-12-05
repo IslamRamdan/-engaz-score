@@ -36,13 +36,25 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::get('/dashboard', function () {
-    // جلب آيدي الشركة المرتبطة باليوزر الحالي مباشرة
     $companyId = auth()->user()->company_id;
 
     return Inertia::render('Dashboard', [
-        'groups' => Group::where('company_id', $companyId)->withCount('customers')->latest()->get(),
-        'visas'  => Visa::where('company_id', $companyId)->latest()->get(),
-        'bags'   => Bag::where('company_id', $companyId)->withCount('customers')->latest()->get(),
+        'groups' => Group::where('company_id', $companyId)
+            ->withCount([
+                'customers',
+                // عملاء المجموعة اللي صافي مدفوعاتهم (مدين - دائن) صفر أو أقل، أو ملهمش قيود
+                'customers as unpaid_customers_count' => function ($q) {
+                    $q->whereRaw(
+                        '(SELECT COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0)
+                          FROM entries
+                          WHERE entries.customer_id = customers.id) <= 0'
+                    );
+                },
+            ])
+            ->latest()
+            ->get(),
+        'visas' => Visa::where('company_id', $companyId)->latest()->get(),
+        'bags'  => Bag::where('company_id', $companyId)->withCount('customers')->latest()->get(),
     ]);
 })->middleware(['auth', 'verified'])->name('dashboard');
 
@@ -67,7 +79,6 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/employees', [UserController::class, 'index']);
     Route::post('/employees', [UserController::class, 'store']);
-    // Route::put('/employees/{user}', [UserController::class, 'update']);
     Route::delete('/employees/{user}', [UserController::class, 'destroy']);
 });
 

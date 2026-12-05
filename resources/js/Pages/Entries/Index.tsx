@@ -1,11 +1,23 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useForm, usePage, router } from "@inertiajs/react";
 import AppLayout from "@/Layouts/AppLayout";
 
+interface Group {
+    id: number;
+    name?: string;
+    name_ar?: string;
+}
+
 interface Customer {
     id: number;
     name_ar: string;
+    phone?: string | null;
+    entries_count?: number;
+    entries_sum_credit?: number | string | null;
+    entries_sum_debit?: number | string | null;
+    dues_sum_amount?: number | string | null;
+    groups?: Group[];
 }
 
 interface Treasury {
@@ -38,6 +50,7 @@ const receiptSrc = (entry: Entry): string | null =>
 
 interface Props {
     entries: Entry[];
+    customers: Customer[];
     treasuries: Treasury[];
     paymentMethods: PaymentMethod[];
     [key: string]: any;
@@ -60,71 +73,51 @@ const fmt = (n: number | string) =>
         maximumFractionDigits: 2,
     });
 
-/* ---------- سليكت العملاء (بحث AJAX) ---------- */
+/* ---------- سليكت العملاء (بحث محلي على القايمة الجاية من الباك) ---------- */
+
+// توحيد الحروف العربية عشان البحث يتجاهل الهمزات والتشكيل
+const normalize = (s: string) =>
+    s
+        .toLowerCase()
+        .replace(/[\u064B-\u065F\u0670]/g, "") // التشكيل
+        .replace(/[أإآ]/g, "ا")
+        .replace(/ة/g, "ه")
+        .replace(/ى/g, "ي")
+        .trim();
+
 function CustomerCombobox({
+    customers,
     value,
     onChange,
     hasError,
 }: {
+    customers: Customer[];
     value: string;
     onChange: (id: string) => void;
     hasError?: boolean;
 }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState("");
-    const [results, setResults] = useState<Customer[]>([]);
-    const [selected, setSelected] = useState<Customer | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [failed, setFailed] = useState(false);
     const [active, setActive] = useState(0);
     const wrapRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLUListElement>(null);
 
-    // لما الفورم يتعمله reset نمسح العميل المختار
+    const selected = useMemo(
+        () => customers.find((c) => String(c.id) === value) ?? null,
+        [customers, value],
+    );
+
+    // الفلترة محليًا مع الحفاظ على ترتيب الباك إند
+    const results = useMemo(() => {
+        const q = normalize(query);
+        const list = q
+            ? customers.filter((c) => normalize(c.name_ar).includes(q))
+            : customers;
+        return list;
+    }, [customers, query]);
+
     useEffect(() => {
-        if (!value) setSelected(null);
-    }, [value]);
-
-    // جلب النتائج من السيرفر مع debounce وإلغاء الطلب القديم
-    useEffect(() => {
-        if (!open) return;
-
-        const controller = new AbortController();
-        setLoading(true);
-        setFailed(false);
-
-        const timer = setTimeout(
-            async () => {
-                try {
-                    const res = await fetch(
-                        `/customers/search?q=${encodeURIComponent(query.trim())}`,
-                        {
-                            signal: controller.signal,
-                            headers: {
-                                Accept: "application/json",
-                                "X-Requested-With": "XMLHttpRequest",
-                            },
-                        },
-                    );
-                    if (!res.ok) throw new Error("request failed");
-                    const json = await res.json();
-                    setResults(Array.isArray(json) ? json : (json.data ?? []));
-                    setActive(0);
-                } catch (err: any) {
-                    if (err?.name === "AbortError") return;
-                    setFailed(true);
-                    setResults([]);
-                } finally {
-                    if (!controller.signal.aborted) setLoading(false);
-                }
-            },
-            query ? 250 : 0,
-        );
-
-        return () => {
-            clearTimeout(timer);
-            controller.abort();
-        };
+        setActive(0);
     }, [query, open]);
 
     // قفل القايمة لما تضغط بره
@@ -150,16 +143,12 @@ function CustomerCombobox({
     }, [active, open]);
 
     const choose = (c: Customer) => {
-        setSelected(c);
         onChange(String(c.id));
         setQuery("");
         setOpen(false);
     };
 
-    const clear = () => {
-        setSelected(null);
-        onChange("");
-    };
+    const clear = () => onChange("");
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
         if (e.key === "ArrowDown") {
@@ -215,9 +204,6 @@ function CustomerCombobox({
                         hasError ? "border-red-500 focus:ring-red-500/60" : ""
                     }`}
                 />
-                {open && loading && (
-                    <span className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
-                )}
                 {selected && !open && (
                     <button
                         type="button"
@@ -246,54 +232,68 @@ function CustomerCombobox({
                 <ul
                     ref={listRef}
                     role="listbox"
-                    className={`absolute z-30 mt-1.5 max-h-60 w-full overflow-auto rounded-xl border border-gray-200 bg-white p-1 shadow-lg transition-opacity dark:border-neutral-700 dark:bg-neutral-800 ${
-                        loading && results.length > 0 ? "opacity-60" : ""
-                    }`}
+                    className="absolute z-30 mt-1.5 max-h-60 w-full overflow-auto rounded-xl border border-gray-200 bg-white p-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-800"
                 >
                     {results.length === 0 ? (
                         <li className="px-3 py-3 text-center text-xs text-gray-400 dark:text-neutral-500">
-                            {loading
-                                ? "جاري البحث..."
-                                : failed
-                                  ? "حصلت مشكلة في تحميل العملاء، جرّب تاني"
-                                  : "مفيش عميل بالاسم ده"}
+                            مفيش عميل بالاسم ده
                         </li>
                     ) : (
-                        results.map((c, i) => (
-                            <li
-                                key={c.id}
-                                data-index={i}
-                                role="option"
-                                aria-selected={String(c.id) === value}
-                                onMouseEnter={() => setActive(i)}
-                                onMouseDown={(e) => {
-                                    e.preventDefault();
-                                    choose(c);
-                                }}
-                                className={`flex cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-sm transition ${
-                                    i === active
-                                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                                        : "text-gray-800 dark:text-neutral-200"
-                                }`}
-                            >
-                                <span>{c.name_ar}</span>
-                                {String(c.id) === value && (
-                                    <svg
-                                        className="h-4 w-4 text-emerald-500"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                        stroke="currentColor"
-                                        strokeWidth={2.5}
-                                    >
-                                        <path
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            d="M4.5 12.75l6 6 9-13.5"
-                                        />
-                                    </svg>
-                                )}
-                            </li>
-                        ))
+                        results.map((c, i) => {
+                            const credit = Number(c.entries_sum_credit || 0);
+                            const count = Number(c.entries_count || 0);
+                            return (
+                                <li
+                                    key={c.id}
+                                    data-index={i}
+                                    role="option"
+                                    aria-selected={String(c.id) === value}
+                                    onMouseEnter={() => setActive(i)}
+                                    onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        choose(c);
+                                    }}
+                                    className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition ${
+                                        i === active
+                                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                            : "text-gray-800 dark:text-neutral-200"
+                                    }`}
+                                >
+                                    <span className="flex min-w-0 items-center gap-2">
+                                        <span className="truncate">
+                                            {c.name_ar}
+                                        </span>
+                                        {String(c.id) === value && (
+                                            <svg
+                                                className="h-4 w-4 shrink-0 text-emerald-500"
+                                                fill="none"
+                                                viewBox="0 0 24 24"
+                                                stroke="currentColor"
+                                                strokeWidth={2.5}
+                                            >
+                                                <path
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    d="M4.5 12.75l6 6 9-13.5"
+                                                />
+                                            </svg>
+                                        )}
+                                    </span>
+                                    {count > 0 && (
+                                        <span className="flex shrink-0 items-center gap-1.5 text-[11px] tabular-nums">
+                                            {credit > 0 && (
+                                                <span className="font-semibold text-blue-600 dark:text-blue-400">
+                                                    {fmt(credit)}
+                                                </span>
+                                            )}
+                                            <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-gray-500 dark:bg-neutral-700 dark:text-neutral-300">
+                                                {count} قيد
+                                            </span>
+                                        </span>
+                                    )}
+                                </li>
+                            );
+                        })
                     )}
                 </ul>
             )}
@@ -769,7 +769,366 @@ function ReceiptUpload({
     );
 }
 
-export default function Index({ entries, treasuries, paymentMethods }: Props) {
+/* ---------- تفاصيل حسابات العملاء ---------- */
+type Status = "unpaid" | "partial" | "settled" | "over";
+
+const STATUS_META: Record<
+    Status,
+    { label: string; badge: string; bar: string }
+> = {
+    unpaid: {
+        label: "لم يسدد",
+        badge: "bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400",
+        bar: "bg-red-500",
+    },
+    partial: {
+        label: "مدفوع جزئي",
+        badge: "bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400",
+        bar: "bg-amber-500",
+    },
+    settled: {
+        label: "خالص",
+        badge: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+        bar: "bg-emerald-500",
+    },
+    over: {
+        label: "زيادة دفع",
+        badge: "bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400",
+        bar: "bg-blue-500",
+    },
+};
+
+const FILTERS: { key: "all" | Status; label: string }[] = [
+    { key: "all", label: "الكل" },
+    { key: "unpaid", label: "لم يسدد" },
+    { key: "partial", label: "جزئي" },
+    { key: "settled", label: "خالص" },
+    { key: "over", label: "زيادة دفع" },
+];
+
+function CustomersAccounts({ customers }: { customers: Customer[] }) {
+    const [q, setQ] = useState("");
+    const [filter, setFilter] = useState<"all" | Status>("all");
+
+    const all = useMemo(
+        () =>
+            customers
+                .map((c) => {
+                    const due = Number(c.dues_sum_amount || 0);
+                    // صافي المدفوع = مدين - دائن
+                    const paid =
+                        Number(c.entries_sum_debit || 0) -
+                        Number(c.entries_sum_credit || 0);
+                    const remaining = due - paid;
+
+                    let status: Status;
+                    if (remaining < 0) status = "over";
+                    else if (remaining === 0) status = "settled";
+                    else if (paid <= 0) status = "unpaid";
+                    else status = "partial";
+
+                    const percent =
+                        due > 0
+                            ? Math.max(
+                                  0,
+                                  Math.min(100, Math.round((paid / due) * 100)),
+                              )
+                            : paid > 0
+                              ? 100
+                              : 0;
+
+                    return { c, due, paid, remaining, status, percent };
+                })
+                // اللي دافع فوق: الأكتر دفعًا الأول، ومن غير دفع في الآخر
+                .sort(
+                    (a, b) =>
+                        b.paid - a.paid ||
+                        a.c.name_ar.localeCompare(b.c.name_ar, "ar"),
+                ),
+        [customers],
+    );
+
+    const searched = useMemo(() => {
+        const n = normalize(q);
+        const digits = q.trim();
+        return n
+            ? all.filter(
+                  (r) =>
+                      normalize(r.c.name_ar).includes(n) ||
+                      (r.c.phone ?? "").includes(digits),
+              )
+            : all;
+    }, [all, q]);
+
+    const counts = useMemo(() => {
+        const base: Record<"all" | Status, number> = {
+            all: searched.length,
+            unpaid: 0,
+            partial: 0,
+            settled: 0,
+            over: 0,
+        };
+        searched.forEach((r) => base[r.status]++);
+        return base;
+    }, [searched]);
+
+    const rows =
+        filter === "all"
+            ? searched
+            : searched.filter((r) => r.status === filter);
+
+    const totalDue = rows.reduce((s, r) => s + r.due, 0);
+    const totalPaid = rows.reduce((s, r) => s + r.paid, 0);
+    // إجمالي المتبقي = مجموع اللي لسه عليهم فلوس (من غير أرصدة العملاء الزيادة)
+    const totalRemaining = rows.reduce(
+        (s, r) => s + Math.max(r.remaining, 0),
+        0,
+    );
+
+    return (
+        <div className={`${card} overflow-hidden`}>
+            <div className="flex flex-wrap items-center gap-3 border-b border-gray-200 px-5 py-4 dark:border-neutral-800">
+                <div className="flex items-center gap-3">
+                    <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+                        تفاصيل حسابات العملاء
+                    </h3>
+                    <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                        {all.length} عميل
+                    </span>
+                </div>
+
+                <div className="relative w-full sm:w-64">
+                    <svg
+                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-neutral-500"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={2}
+                    >
+                        <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"
+                        />
+                    </svg>
+                    <input
+                        type="text"
+                        value={q}
+                        onChange={(e) => setQ(e.target.value)}
+                        placeholder="بحث بالاسم أو الرقم..."
+                        className={`${field} rounded-full pl-9`}
+                    />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                    {FILTERS.map((f) => (
+                        <button
+                            key={f.key}
+                            type="button"
+                            onClick={() => setFilter(f.key)}
+                            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                                filter === f.key
+                                    ? "bg-emerald-600 text-white"
+                                    : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
+                            }`}
+                        >
+                            {f.label} {counts[f.key]}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            {rows.length === 0 ? (
+                <p className="py-10 text-center text-sm text-gray-400 dark:text-neutral-500">
+                    مفيش عملاء مطابقين
+                </p>
+            ) : (
+                <div className="max-h-[32rem] overflow-auto">
+                    <table className="w-full text-right text-sm">
+                        <thead className="sticky top-0 z-10 bg-gray-50 text-xs text-gray-500 dark:bg-neutral-900 dark:text-neutral-400">
+                            <tr>
+                                <th className="px-5 py-3 font-medium">
+                                    اسم العميل
+                                </th>
+                                <th className="px-3 py-3 font-medium">
+                                    رقم الهاتف
+                                </th>
+                                <th className="px-3 py-3 font-medium">
+                                    المجموعات
+                                </th>
+                                <th className="px-3 py-3 font-medium">
+                                    إجمالي الاستحقاق
+                                </th>
+                                <th className="px-3 py-3 font-medium">
+                                    صافي المدفوع (مدين - دائن)
+                                </th>
+                                <th className="px-3 py-3 font-medium">
+                                    المتبقي
+                                </th>
+                                <th className="px-3 py-3 font-medium">
+                                    نسبة السداد
+                                </th>
+                                <th className="px-3 py-3 font-medium">
+                                    الحالة
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 dark:divide-neutral-800">
+                            {rows.map(
+                                ({
+                                    c,
+                                    due,
+                                    paid,
+                                    remaining,
+                                    status,
+                                    percent,
+                                }) => (
+                                    <tr
+                                        key={c.id}
+                                        className="transition hover:bg-gray-50 dark:hover:bg-neutral-800/50"
+                                    >
+                                        <td className="px-5 py-3.5 font-medium text-gray-900 dark:text-gray-100">
+                                            {c.name_ar}
+                                        </td>
+                                        <td className="px-3 py-3.5">
+                                            {c.phone ? (
+                                                <a
+                                                    href={`tel:${c.phone}`}
+                                                    dir="ltr"
+                                                    className="inline-block tabular-nums text-gray-700 hover:text-emerald-600 dark:text-neutral-300 dark:hover:text-emerald-400"
+                                                >
+                                                    {c.phone}
+                                                </a>
+                                            ) : (
+                                                <span className="text-gray-300 dark:text-neutral-600">
+                                                    —
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="px-3 py-3.5">
+                                            {c.groups && c.groups.length > 0 ? (
+                                                <div className="flex max-w-[220px] flex-wrap gap-1">
+                                                    {c.groups
+                                                        .slice(0, 3)
+                                                        .map((g) => (
+                                                            <span
+                                                                key={g.id}
+                                                                className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-700 dark:bg-neutral-800 dark:text-neutral-300"
+                                                            >
+                                                                {g.name ??
+                                                                    g.name_ar}
+                                                            </span>
+                                                        ))}
+                                                    {c.groups.length > 3 && (
+                                                        <span
+                                                            title={c.groups
+                                                                .slice(3)
+                                                                .map(
+                                                                    (g) =>
+                                                                        g.name ??
+                                                                        g.name_ar,
+                                                                )
+                                                                .join("، ")}
+                                                            className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
+                                                        >
+                                                            +
+                                                            {c.groups.length -
+                                                                3}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <span className="text-gray-300 dark:text-neutral-600">
+                                                    —
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="px-3 py-3.5 tabular-nums text-gray-800 dark:text-neutral-200">
+                                            {fmt(due)}
+                                        </td>
+                                        <td className="px-3 py-3.5 font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                                            {fmt(paid)}
+                                        </td>
+                                        <td className="px-3 py-3.5 tabular-nums">
+                                            {remaining > 0 ? (
+                                                <span className="font-semibold text-red-600 dark:text-red-400">
+                                                    {fmt(remaining)}
+                                                </span>
+                                            ) : remaining < 0 ? (
+                                                <span className="inline-flex items-baseline gap-1.5 font-semibold text-blue-600 dark:text-blue-400">
+                                                    <span className="text-[10px] font-normal">
+                                                        رصيد للعميل
+                                                    </span>
+                                                    {fmt(Math.abs(remaining))}
+                                                </span>
+                                            ) : (
+                                                <span className="text-gray-300 dark:text-neutral-600">
+                                                    —
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="px-3 py-3.5">
+                                            <div className="flex items-center gap-2">
+                                                <div
+                                                    dir="ltr"
+                                                    className="h-1.5 w-28 overflow-hidden rounded-full bg-gray-200 dark:bg-neutral-700"
+                                                >
+                                                    <div
+                                                        className={`h-full rounded-full ${STATUS_META[status].bar}`}
+                                                        style={{
+                                                            width: `${percent}%`,
+                                                        }}
+                                                    />
+                                                </div>
+                                                <span className="w-9 text-[11px] tabular-nums text-gray-500 dark:text-neutral-400">
+                                                    {percent}%
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td className="px-3 py-3.5">
+                                            <span
+                                                className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${STATUS_META[status].badge}`}
+                                            >
+                                                {STATUS_META[status].label}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ),
+                            )}
+                        </tbody>
+                        <tfoot className="sticky bottom-0 z-10 border-t border-gray-200 bg-gray-50 text-sm font-bold dark:border-neutral-800 dark:bg-neutral-900">
+                            <tr>
+                                <td
+                                    colSpan={3}
+                                    className="px-5 py-3.5 text-gray-700 dark:text-neutral-300"
+                                >
+                                    الإجمالي
+                                </td>
+                                <td className="px-3 py-3.5 tabular-nums text-gray-900 dark:text-white">
+                                    {fmt(totalDue)}
+                                </td>
+                                <td className="px-3 py-3.5 tabular-nums text-emerald-700 dark:text-emerald-400">
+                                    {fmt(totalPaid)}
+                                </td>
+                                <td className="px-3 py-3.5 tabular-nums text-red-700 dark:text-red-400">
+                                    {fmt(totalRemaining)}
+                                </td>
+                                <td colSpan={2} />
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default function Index({
+    entries,
+    customers,
+    treasuries,
+    paymentMethods,
+}: Props) {
     const { data, setData, post, processing, errors, reset } = useForm<{
         customer_id: string;
         treasury_id: string;
@@ -875,6 +1234,7 @@ export default function Index({ entries, treasuries, paymentMethods }: Props) {
                                 <div>
                                     <label className={label}>العميل</label>
                                     <CustomerCombobox
+                                        customers={customers}
                                         value={data.customer_id}
                                         onChange={(id) =>
                                             setData("customer_id", id)
@@ -1188,6 +1548,9 @@ export default function Index({ entries, treasuries, paymentMethods }: Props) {
                             </div>
                         )}
                     </div>
+
+                    {/* ===== تفاصيل حسابات العملاء ===== */}
+                    <CustomersAccounts customers={customers} />
                 </div>
             </div>
         </AppLayout>

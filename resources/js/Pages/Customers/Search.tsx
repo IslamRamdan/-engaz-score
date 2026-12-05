@@ -19,6 +19,7 @@ import {
     Edit3,
     Landmark,
     Building2,
+    Wallet,
 } from "lucide-react";
 
 interface Customer {
@@ -395,6 +396,17 @@ export default function Search() {
                         }}
                         className="z-[60] overflow-hidden rounded-xl border border-zinc-200 bg-white p-1.5 shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
                     >
+                        <Link
+                            href={route(
+                                "customers.statement",
+                                menu.customer.id,
+                            )}
+                            role="menuitem"
+                            onClick={() => setMenu(null)}
+                            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-right text-sm font-medium text-zinc-700 transition hover:bg-emerald-50 hover:text-emerald-700 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-emerald-400"
+                        >
+                            <Wallet className="h-4 w-4" /> الحسابات
+                        </Link>
                         <Link
                             href={route("customers.show", menu.customer.id)}
                             role="menuitem"
