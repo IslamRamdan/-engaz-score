@@ -15,6 +15,7 @@ type Group = {
     id: number;
     name: string;
     customers_count?: number;
+    paid_customers_count?: number; // عملاء دفعوا
     unpaid_customers_count?: number; // عملاء لم يدفعوا
 };
 
@@ -287,6 +288,7 @@ export default function Dashboard({ groups, visas, bags = [] }: Props) {
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                             {groups.map((g) => {
                                 const total = g.customers_count ?? 0;
+                                const paid = g.paid_customers_count ?? 0;
                                 const unpaid = g.unpaid_customers_count ?? 0;
 
                                 return (
@@ -306,6 +308,21 @@ export default function Dashboard({ groups, visas, bags = [] }: Props) {
                                                 </span>
                                                 <span className="text-xs font-black bg-zinc-200/60 dark:bg-zinc-800 px-2 py-0.5 rounded text-zinc-700 dark:text-zinc-300">
                                                     {total}
+                                                </span>
+                                            </div>
+
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                                                    دفعوا:
+                                                </span>
+                                                <span
+                                                    className={`text-xs font-black px-2 py-0.5 rounded ${
+                                                        paid > 0
+                                                            ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                                            : "bg-zinc-200/60 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
+                                                    }`}
+                                                >
+                                                    {paid}
                                                 </span>
                                             </div>
 

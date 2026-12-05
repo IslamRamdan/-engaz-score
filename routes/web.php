@@ -42,12 +42,20 @@ Route::get('/dashboard', function () {
         'groups' => Group::where('company_id', $companyId)
             ->withCount([
                 'customers',
-                // عملاء المجموعة اللي صافي مدفوعاتهم (مدين - دائن) صفر أو أقل، أو ملهمش قيود
+                // دفعوا: صافي المدفوع (مدين - دائن) أكبر من صفر
+                'customers as paid_customers_count' => function ($q) {
+                    $q->whereRaw(
+                        '(SELECT COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0)
+                  FROM entries
+                  WHERE entries.customer_id = customers.id) > 0'
+                    );
+                },
+                // لم يدفعوا: صفر أو أقل، أو ملهمش قيود
                 'customers as unpaid_customers_count' => function ($q) {
                     $q->whereRaw(
                         '(SELECT COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0)
-                          FROM entries
-                          WHERE entries.customer_id = customers.id) <= 0'
+                  FROM entries
+                  WHERE entries.customer_id = customers.id) <= 0'
                     );
                 },
             ])
