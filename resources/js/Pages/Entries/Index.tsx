@@ -769,7 +769,7 @@ function ReceiptUpload({
     );
 }
 
-/* ---------- تفاصيل حسابات العملاء ---------- */
+/* ---------- تفاصيل حسابات العملاء (بعرض الصفحة كاملة) ---------- */
 type Status = "unpaid" | "partial" | "settled" | "over";
 
 const STATUS_META: Record<
@@ -839,7 +839,7 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
 
                     return { c, due, paid, remaining, status, percent };
                 })
-                // اللي دافع فوق: الأكتر دفعًا الأول، ومن غير دفع في الآخر
+                // اللي دافع فوق
                 .sort(
                     (a, b) =>
                         b.paid - a.paid ||
@@ -877,9 +877,9 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
             ? searched
             : searched.filter((r) => r.status === filter);
 
+    // إجمالي الصفوف الظاهرة
     const totalDue = rows.reduce((s, r) => s + r.due, 0);
     const totalPaid = rows.reduce((s, r) => s + r.paid, 0);
-    // إجمالي المتبقي = مجموع اللي لسه عليهم فلوس (من غير أرصدة العملاء الزيادة)
     const totalRemaining = rows.reduce(
         (s, r) => s + Math.max(r.remaining, 0),
         0,
@@ -888,16 +888,11 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
     return (
         <div className={`${card} overflow-hidden`}>
             <div className="flex flex-wrap items-center gap-3 border-b border-gray-200 px-5 py-4 dark:border-neutral-800">
-                <div className="flex items-center gap-3">
-                    <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                        تفاصيل حسابات العملاء
-                    </h3>
-                    <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                        {all.length} عميل
-                    </span>
-                </div>
+                <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                    {all.length} عميل
+                </span>
 
-                <div className="relative w-full sm:w-64">
+                <div className="relative w-full sm:w-72">
                     <svg
                         className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-neutral-500"
                         fill="none"
@@ -939,13 +934,13 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
             </div>
 
             {rows.length === 0 ? (
-                <p className="py-10 text-center text-sm text-gray-400 dark:text-neutral-500">
+                <p className="py-16 text-center text-sm text-gray-400 dark:text-neutral-500">
                     مفيش عملاء مطابقين
                 </p>
             ) : (
-                <div className="max-h-[32rem] overflow-auto">
+                <div className="overflow-x-auto">
                     <table className="w-full text-right text-sm">
-                        <thead className="sticky top-0 z-10 bg-gray-50 text-xs text-gray-500 dark:bg-neutral-900 dark:text-neutral-400">
+                        <thead className="bg-gray-50 text-xs text-gray-500 dark:bg-black/30 dark:text-neutral-400">
                             <tr>
                                 <th className="px-5 py-3 font-medium">
                                     اسم العميل
@@ -1007,35 +1002,16 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
                                         </td>
                                         <td className="px-3 py-3.5">
                                             {c.groups && c.groups.length > 0 ? (
-                                                <div className="flex max-w-[220px] flex-wrap gap-1">
-                                                    {c.groups
-                                                        .slice(0, 3)
-                                                        .map((g) => (
-                                                            <span
-                                                                key={g.id}
-                                                                className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-700 dark:bg-neutral-800 dark:text-neutral-300"
-                                                            >
-                                                                {g.name ??
-                                                                    g.name_ar}
-                                                            </span>
-                                                        ))}
-                                                    {c.groups.length > 3 && (
+                                                <div className="flex max-w-[260px] flex-wrap gap-1">
+                                                    {c.groups.map((g) => (
                                                         <span
-                                                            title={c.groups
-                                                                .slice(3)
-                                                                .map(
-                                                                    (g) =>
-                                                                        g.name ??
-                                                                        g.name_ar,
-                                                                )
-                                                                .join("، ")}
-                                                            className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
+                                                            key={g.id}
+                                                            className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-700 dark:bg-neutral-800 dark:text-neutral-300"
                                                         >
-                                                            +
-                                                            {c.groups.length -
-                                                                3}
+                                                            {g.name ??
+                                                                g.name_ar}
                                                         </span>
-                                                    )}
+                                                    ))}
                                                 </div>
                                             ) : (
                                                 <span className="text-gray-300 dark:text-neutral-600">
@@ -1096,7 +1072,7 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
                                 ),
                             )}
                         </tbody>
-                        <tfoot className="sticky bottom-0 z-10 border-t border-gray-200 bg-gray-50 text-sm font-bold dark:border-neutral-800 dark:bg-neutral-900">
+                        <tfoot className="border-t border-gray-200 bg-gray-50 text-sm font-bold dark:border-neutral-800 dark:bg-black/30">
                             <tr>
                                 <td
                                     colSpan={3}
@@ -1548,10 +1524,12 @@ export default function Index({
                             </div>
                         )}
                     </div>
-
-                    {/* ===== تفاصيل حسابات العملاء ===== */}
-                    <CustomersAccounts customers={customers} />
                 </div>
+            </div>
+
+            {/* ===== تفاصيل حسابات العملاء: بعرض الصفحة كاملة ===== */}
+            <div className="px-4 pb-8 sm:px-6" dir="rtl">
+                <CustomersAccounts customers={customers} />
             </div>
         </AppLayout>
     );
