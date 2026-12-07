@@ -21,6 +21,9 @@ use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TreasuryController;
 use App\Models\Bag;
+use App\Models\Customer;
+use App\Models\Delegate;
+use App\Models\Entry;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -35,36 +38,83 @@ Route::middleware(['auth'])->group(function () {
         ->name('customers.test');
 });
 
+
+
 Route::get('/dashboard', function () {
     $companyId = auth()->user()->company_id;
+    $customers = fn() => Customer::where('customers.company_id', $companyId);
+
+    // دفعوا / لم يدفعوا في كروت المجموعات
+    $net = '(SELECT COALESCE(SUM(debit),0) - COALESCE(SUM(credit),0) FROM entries WHERE entries.customer_id = customers.id)';
+
+    // توزيع العملاء حسب عمود معين
+    $by = fn(string $column) => $customers()
+        ->selectRaw("$column as label, COUNT(*) as total")
+        ->groupBy($column)->orderByDesc('total')->take(6)->get();
+
+    // العملاء الجدد في آخر 6 شهور
+    $monthly = collect(range(5, 0))->map(function ($i) use ($customers) {
+        $month = now()->startOfMonth()->subMonths($i);
+
+        return [
+            'label' => $month->locale('ar')->translatedFormat('F'),
+            'total' => $customers()->whereBetween('created_at', [$month, $month->copy()->endOfMonth()])->count(),
+        ];
+    });
 
     return Inertia::render('Dashboard', [
-        'groups' => Group::where('company_id', $companyId)
+        'groups' => Group::where('company_id', $companyId)->active()
             ->withCount([
                 'customers',
-                // دفعوا: صافي المدفوع (مدين - دائن) أكبر من صفر
-                'customers as paid_customers_count' => function ($q) {
-                    $q->whereRaw(
-                        '(SELECT COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0)
-                  FROM entries
-                  WHERE entries.customer_id = customers.id) > 0'
-                    );
-                },
-                // لم يدفعوا: صفر أو أقل، أو ملهمش قيود
-                'customers as unpaid_customers_count' => function ($q) {
-                    $q->whereRaw(
-                        '(SELECT COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0)
-                  FROM entries
-                  WHERE entries.customer_id = customers.id) <= 0'
-                    );
-                },
-            ])
-            ->latest()
-            ->get(),
+                'customers as paid_customers_count' => fn($q) => $q->whereRaw("$net > 0"),
+                'customers as unpaid_customers_count' => fn($q) => $q->whereRaw("$net <= 0"),
+            ])->latest()->get(),
         'visas' => Visa::where('company_id', $companyId)->latest()->get(),
-        'bags'  => Bag::where('company_id', $companyId)->withCount('customers')->latest()->get(),
+        'bags' => Bag::where('company_id', $companyId)->withCount('customers')->latest()->get(),
+        'stats' => [
+            'customers' => $customers()->count(),
+            'newThisMonth' => $customers()->where('created_at', '>=', now()->startOfMonth())->count(),
+            'expired' => $customers()->whereDate('passport_expiry_date', '<', today())->count(),
+            'expiring' => $customers()
+                ->whereDate('passport_expiry_date', '>=', today())
+                ->whereDate('passport_expiry_date', '<=', today()->addMonths(6))->count(),
+            'monthly' => $monthly,
+            // أقرب 5 جوازات للانتهاء (من غير المنتهية)
+            'passports' => $customers()->whereDate('passport_expiry_date', '>=', today())
+                ->orderBy('passport_expiry_date')->take(5)->get()
+                ->map(fn($c) => [
+                    'id' => $c->id,
+                    'name' => $c->full_name,
+                    'image' => $c->personal_image ? asset('storage/' . $c->personal_image) : null,
+                    'date' => $c->passport_expiry_date->format('Y-m-d'),
+                    'days' => (int) today()->diffInDays($c->passport_expiry_date),
+                ]),
+            // أقدم تاريخ ميلاد = أكبر سناً
+            'oldest' => $customers()->whereNotNull('birth_date')
+                ->orderBy('birth_date')->take(5)->get()
+                ->map(fn($c) => [
+                    'id' => $c->id,
+                    'name' => $c->full_name,
+                    'image' => $c->personal_image ? asset('storage/' . $c->personal_image) : null,
+                    'age' => (int) $c->birth_date->diffInYears(today()),
+                    'birth_date' => $c->birth_date->format('Y-m-d'),
+                ]),
+            'gender' => $by('gender'),
+            'status' => $by('status'),
+            'marital' => $by('marital_status'),
+            'nationality' => $by('nationality'),
+            'governorate' => $by('governorate'),
+            'delegates' => Delegate::where('company_id', $companyId)
+                ->withCount(['customers' => fn($q) => $q->whereNull('customer_delegate.ended_at')])
+                ->orderByDesc('customers_count')->take(5)->get()
+                ->map(fn($d) => ['label' => $d->name, 'total' => $d->customers_count]),
+        ],
     ]);
 })->middleware(['auth', 'verified'])->name('dashboard');
+
+
+
+
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -165,7 +215,14 @@ Route::middleware(['auth'])->group(function () {
 Route::post('/customers/extract-passport', [CustomerController::class, 'extractPassport'])
     ->name('customers.extract-passport');
 
+
+Route::middleware(['auth'])->prefix('groups')->name('groups.')->group(function () {
+    Route::get('/archive', [GroupController::class, 'archive'])->name('archive');
+    Route::post('/{group}/archive', [GroupController::class, 'archiveGroup'])->name('archiveGroup');
+    Route::post('/{group}/restore', [GroupController::class, 'restore'])->name('restore');
+});
 Route::middleware(['auth', 'verified'])->group(function () {
+
 
     Route::resource('groups', GroupController::class);
 

@@ -15,6 +15,7 @@ class Group extends Model
         'name',
         'visa_id',
         'notes',
+        'archived_at',
     ];
 
     /**
@@ -42,5 +43,16 @@ class Group extends Model
     public function company()
     {
         return $this->belongsTo(Company::class); // تأكد من اسم موديل الشركة لديك
+    }
+    // المجموعات النشطة
+    public function scopeActive($query)
+    {
+        return $query->whereNull('archived_at');
+    }
+
+    // المجموعات المؤرشفة
+    public function scopeArchived($query)
+    {
+        return $query->whereNotNull('archived_at');
     }
 }

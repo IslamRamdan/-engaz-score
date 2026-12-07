@@ -26,8 +26,8 @@ class GroupController extends Controller
     {
         $companyId = Auth::user()->company_id;
 
-        $groups = Group::where('company_id', $companyId)
-            ->with(['visa'])
+        $groups = Group::where('company_id', auth()->user()->company_id)
+            ->with('visa')
             ->withCount('customers')
             ->latest()
             ->get();
@@ -347,5 +347,33 @@ class GroupController extends Controller
         $usedFolders[$name] = true;
 
         return $name;
+    }
+    public function archive()
+    {
+        $groups = Group::whereNotNull('archived_at')
+            ->latest('archived_at')
+            ->get();
+
+        return Inertia::render('Groups/Archive', [
+            'groups' => $groups,
+        ]);
+    }
+
+    public function archiveGroup(Group $group)
+    {
+        $group->update([
+            'archived_at' => now(),
+        ]);
+
+        return redirect()->back()->with('success', 'تمت أرشفة المجموعة بنجاح.');
+    }
+
+    public function restore(Group $group)
+    {
+        $group->update([
+            'archived_at' => null,
+        ]);
+
+        return redirect()->back()->with('success', 'تم استرجاع المجموعة بنجاح.');
     }
 }

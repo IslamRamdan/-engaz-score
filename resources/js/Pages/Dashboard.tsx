@@ -1,403 +1,458 @@
 import AppLayout from "@/Layouts/AppLayout";
-import {
-    Users,
-    FileCheck,
-    TrendingUp,
-    Calendar,
-    Clock,
-    Activity,
-    Layers,
-    Briefcase,
-} from "lucide-react";
 import { Link } from "@inertiajs/react";
+import { ReactNode } from "react";
+import { Users, FileCheck, Briefcase } from "lucide-react";
 
 type Group = {
     id: number;
     name: string;
     customers_count?: number;
-    paid_customers_count?: number; // عملاء دفعوا
-    unpaid_customers_count?: number; // عملاء لم يدفعوا
+    paid_customers_count?: number;
+    unpaid_customers_count?: number;
 };
-
 type Visa = {
     id: number;
     name: string;
     consulate?: string;
     created_at: string;
 };
+type Bag = { id: number; name: string; customers_count?: number };
 
-type Bag = {
+type Row = { label: string | null; total: number | string };
+
+type Stats = {
+    customers: number;
+    newThisMonth: number;
+    expired: number;
+    expiring: number;
+    monthly: Row[];
+    passports: {
+        id: number;
+        name: string;
+        image: string | null;
+        date: string;
+        days: number;
+    }[];
+    oldest: {
+        id: number;
+        name: string;
+        image: string | null;
+        age: number;
+        birth_date: string;
+    }[];
+    gender: Row[];
+    status: Row[];
+    marital: Row[];
+    nationality: Row[];
+    governorate: Row[];
+    delegates: Row[];
+};
+
+const box =
+    "bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5";
+const num = (n: number | string) => Number(n).toLocaleString("ar-EG");
+
+function Bars({ title, rows }: { title: string; rows: Row[] }) {
+    const max = Math.max(1, ...rows.map((r) => Math.abs(Number(r.total))));
+
+    return (
+        <div className={box}>
+            <h3 className="font-black mb-4">{title}</h3>
+            {rows.length === 0 && (
+                <p className="text-sm text-zinc-400">لا توجد بيانات بعد</p>
+            )}
+            <ul className="space-y-3">
+                {rows.map((r, i) => (
+                    <li key={i}>
+                        <div className="flex justify-between gap-3 text-sm mb-1">
+                            <span className="truncate">
+                                {r.label || "غير محدد"}
+                            </span>
+                            <b>{num(r.total)}</b>
+                        </div>
+                        <div className="h-2 rounded-full bg-zinc-100 dark:bg-zinc-800">
+                            <div
+                                className={`h-2 rounded-full bg-emerald-500`}
+                                style={{
+                                    width: `${(Math.abs(Number(r.total)) / max) * 100}%`,
+                                }}
+                            />
+                        </div>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
+const colors = [
+    "#10b981",
+    "#3b82f6",
+    "#f59e0b",
+    "#8b5cf6",
+    "#ef4444",
+    "#71717a",
+];
+
+const arabic: Record<string, string> = {
+    male: "ذكر",
+    female: "أنثى",
+    single: "أعزب",
+    married: "متزوج",
+    divorced: "مطلق",
+    widowed: "أرمل",
+    test: "قادم من الاختبارات",
+};
+
+function Donut({
+    title,
+    rows,
+    empty = "غير محدد",
+}: {
+    title: string;
+    rows: Row[];
+    empty?: string;
+}) {
+    const total = rows.reduce((sum, r) => sum + Number(r.total), 0);
+    let end = 0;
+    const slices = rows.map((r, i) => {
+        const start = end;
+        end += (Number(r.total) / (total || 1)) * 100;
+        return `${colors[i % colors.length]} ${start}% ${end}%`;
+    });
+
+    return (
+        <div className={box}>
+            <h3 className="font-black mb-4">{title}</h3>
+            {total === 0 ? (
+                <p className="text-sm text-zinc-400">لا توجد بيانات بعد</p>
+            ) : (
+                <div className="flex items-center gap-5">
+                    <div
+                        className="w-32 h-32 shrink-0 rounded-full grid place-items-center"
+                        style={{
+                            background: `conic-gradient(${slices.join(",")})`,
+                        }}
+                    >
+                        <div className="w-20 h-20 rounded-full bg-white dark:bg-zinc-950 grid place-items-center font-black">
+                            {num(total)}
+                        </div>
+                    </div>
+                    <ul className="text-sm space-y-1 min-w-0">
+                        {rows.map((r, i) => (
+                            <li key={i} className="flex items-center gap-2">
+                                <span
+                                    className="w-3 h-3 rounded-sm shrink-0"
+                                    style={{
+                                        background: colors[i % colors.length],
+                                    }}
+                                />
+                                <span className="truncate">
+                                    {r.label
+                                        ? (arabic[r.label.toLowerCase()] ??
+                                          r.label)
+                                        : empty}
+                                </span>
+                                <b>{num(r.total)}</b>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+        </div>
+    );
+}
+
+function Columns({ title, rows }: { title: string; rows: Row[] }) {
+    const max = Math.max(1, ...rows.map((r) => Number(r.total)));
+
+    return (
+        <div className={box}>
+            <h3 className="font-black mb-4">{title}</h3>
+            <div className="h-56 flex gap-3">
+                {rows.map((r, i) => (
+                    <div
+                        key={i}
+                        className="flex-1 flex flex-col items-center gap-2 min-w-0"
+                    >
+                        <b className="text-sm">{num(r.total)}</b>
+                        <div className="flex-1 w-full flex items-end">
+                            <div
+                                className="w-full bg-emerald-500 rounded-t-lg"
+                                style={{
+                                    height: `${(Number(r.total) / max) * 100}%`,
+                                }}
+                            />
+                        </div>
+                        <span className="text-xs text-zinc-500 truncate max-w-full">
+                            {r.label}
+                        </span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+type Person = {
     id: number;
     name: string;
-    customers_count?: number; // عدد العملاء في الحقيبة
+    image: string | null;
+    date: string;
+    note: string;
 };
 
-type Props = {
-    groups: Group[];
-    visas: Visa[];
-    bags: Bag[];
-};
+function People({
+    title,
+    empty,
+    rows,
+}: {
+    title: string;
+    empty: string;
+    rows: Person[];
+}) {
+    return (
+        <div className={box}>
+            <h3 className="font-black mb-3">{title}</h3>
+            {rows.length === 0 && (
+                <p className="text-sm text-zinc-400">{empty}</p>
+            )}
+            <ol className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                {rows.map((c, i) => (
+                    <li
+                        key={c.id}
+                        className="flex items-center gap-3 py-3 text-sm"
+                    >
+                        <b className="text-zinc-400">{num(i + 1)}</b>
+                        {c.image ? (
+                            <img
+                                src={c.image}
+                                alt={c.name}
+                                className="w-10 h-10 rounded-full object-cover shrink-0"
+                            />
+                        ) : (
+                            <span className="w-10 h-10 rounded-full bg-zinc-100 dark:bg-zinc-800 grid place-items-center shrink-0 font-bold">
+                                {c.name?.charAt(0)}
+                            </span>
+                        )}
+                        <Link
+                            href={route("customers.edit", c.id)}
+                            className="flex-1 min-w-0 font-bold truncate hover:text-emerald-600 hover:underline"
+                        >
+                            {c.name}
+                        </Link>
+                        <span
+                            dir="ltr"
+                            className="text-zinc-500 hidden sm:inline"
+                        >
+                            {c.date}
+                        </span>
+                        <b className="whitespace-nowrap">{c.note}</b>
+                    </li>
+                ))}
+            </ol>
+        </div>
+    );
+}
 
-export default function Dashboard({ groups, visas, bags = [] }: Props) {
-    // ===== STATS =====
-    const stats = [
-        {
-            label: "إجمالي التأشيرات",
-            value: visas.length.toString(),
-            icon: FileCheck,
-            color: "text-blue-600 bg-blue-50 dark:bg-blue-950/40 dark:text-blue-400",
-            desc: "تأشيرة مسجلة بالنظام",
-        },
-        {
-            label: "المجموعات",
-            value: groups.length.toString(),
-            icon: Layers,
-            color: "text-purple-600 bg-purple-50 dark:bg-purple-950/40 dark:text-purple-400",
-            desc: "مجموعة نشطة حالياً",
-        },
-        {
-            label: "إجمالي الحقائب",
-            value: bags.length.toString(),
-            icon: Briefcase,
-            color: "text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-400",
-            desc: "حقيبة مضافة بالنظام",
-        },
-        {
-            label: "معدل التشغيل",
-            value: "100%",
-            icon: Activity,
-            color: "text-amber-600 bg-amber-50 dark:bg-amber-950/40 dark:text-amber-400",
-            desc: "جميع الخدمات مستقرة",
-        },
-    ];
+function DashboardStats({ stats }: { stats: Stats }) {
+    const cards = [
+        ["إجمالي العملاء", stats.customers],
+        ["عملاء جدد هذا الشهر", stats.newThisMonth],
+        ["جوازات منتهية", stats.expired],
+        ["جوازات تنتهي خلال ٦ شهور", stats.expiring],
+    ] as const;
 
-    // ===== CHART =====
-    const chartData = [
-        { month: "محرم", value: 45 },
-        { month: "صفر", value: 65 },
-        { month: "ربيع ١", value: 80 },
-        { month: "ربيع ٢", value: 95 },
-        { month: "جمادى ١", value: 70 },
-        { month: "جمادى ٢", value: 110 },
-    ];
+    return (
+        <div className="space-y-5">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {cards.map(([label, value]) => (
+                    <div key={label} className={box}>
+                        <p className="text-sm text-zinc-500">{label}</p>
+                        <p className="text-2xl font-black mt-2">{num(value)}</p>
+                    </div>
+                ))}
+            </div>
+            <Columns title="العملاء الجدد في آخر ٦ شهور" rows={stats.monthly} />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <People
+                    title="أكبر ٥ عملاء سناً"
+                    empty="لا توجد تواريخ ميلاد مسجلة"
+                    rows={stats.oldest.map((c) => ({
+                        ...c,
+                        date: c.birth_date,
+                        note: `${num(c.age)} سنة`,
+                    }))}
+                />
+                <People
+                    title="أقرب ٥ جوازات للانتهاء"
+                    empty="لا توجد جوازات قادمة على الانتهاء"
+                    rows={stats.passports.map((c) => ({
+                        ...c,
+                        note: `متبقي ${num(c.days)} يوم`,
+                    }))}
+                />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                <Donut title="العملاء حسب النوع" rows={stats.gender} />
+                <Donut
+                    title="حالة العملاء"
+                    rows={stats.status}
+                    empty="مسجل مباشر"
+                />
+                <Donut title="الحالة الاجتماعية" rows={stats.marital} />
+                <Bars title="الجنسيات" rows={stats.nationality} />
+                <Bars title="المحافظات" rows={stats.governorate} />
+                <Bars title="أكثر المناديب عملاءً" rows={stats.delegates} />
+            </div>
+        </div>
+    );
+}
 
-    // ===== RECENT =====
-    const recentActivities = visas.slice(0, 5).map((v) => ({
-        id: v.id,
-        name: v.name,
-        sponsor: v.consulate ?? "—",
-        time: new Date(v.created_at).toLocaleDateString("ar-EG", {
-            hour: "2-digit",
-            minute: "2-digit",
-        }),
-    }));
+type Props = { groups: Group[]; visas: Visa[]; bags: Bag[]; stats: Stats };
 
+const item =
+    "block bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-100 dark:border-zinc-800 rounded-xl p-4 hover:shadow-md transition";
+
+function Section({
+    title,
+    icon,
+    count,
+    empty,
+    children,
+}: {
+    title: string;
+    icon: ReactNode;
+    count: number;
+    empty: string;
+    children: ReactNode;
+}) {
+    return (
+        <div className={box}>
+            <div className="flex items-center justify-between mb-5">
+                <h3 className="font-black text-lg flex items-center gap-2">
+                    {icon}
+                    {title}
+                </h3>
+                <span className="text-sm font-bold text-zinc-500">
+                    {num(count)}
+                </span>
+            </div>
+            {count === 0 ? (
+                <p className="text-sm text-zinc-400 text-center py-6">
+                    {empty}
+                </p>
+            ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                    {children}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function Line({
+    label,
+    value,
+    color = "",
+}: {
+    label: string;
+    value: ReactNode;
+    color?: string;
+}) {
+    return (
+        <div className="flex justify-between gap-2 text-xs mt-2">
+            <span className="text-zinc-400">{label}</span>
+            <b className={color}>{value}</b>
+        </div>
+    );
+}
+
+export default function Dashboard({ groups, visas, bags = [], stats }: Props) {
     return (
         <AppLayout>
             <div
-                className="space-y-8 p-4 md:p-8 max-w-[1600px] mx-auto antialiased text-zinc-800 dark:text-zinc-200"
                 dir="rtl"
+                className="space-y-8 p-4 md:p-8 max-w-[1600px] mx-auto text-zinc-800 dark:text-zinc-200"
             >
-                {/* ===== HEADER ===== */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-100 dark:border-zinc-800 pb-5">
-                    <div>
-                        <h1 className="text-3xl font-black tracking-tight text-zinc-900 dark:text-white">
-                            لوحة التحكم
-                        </h1>
-                        <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-                            متابعة فورية ونظرة عامة على نظام التأشيرات
-                            والمجموعات والحقائب
-                        </p>
-                    </div>
+                <h1 className="text-3xl font-black">لوحة التحكم</h1>
 
-                    <div className="flex items-center gap-2 self-start sm:self-center px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 text-xs font-semibold rounded-full border border-emerald-100 dark:border-emerald-900/50 shadow-sm animate-pulse">
-                        <Calendar className="w-4 h-4" />
-                        تحديث مباشر الآن
-                    </div>
-                </div>
+                <DashboardStats stats={stats} />
 
-                {/* ===== STATS CARDS ===== */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                    {stats.map((s, i) => {
-                        const Icon = s.icon;
-                        return (
-                            <div
-                                key={i}
-                                className="bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-6 shadow-sm hover:shadow-md transition-all duration-200"
-                            >
-                                <div className="flex items-center justify-between">
-                                    <span className="text-sm font-medium text-zinc-500 dark:text-zinc-400">
-                                        {s.label}
-                                    </span>
-                                    <div
-                                        className={`p-2.5 rounded-xl ${s.color}`}
-                                    >
-                                        <Icon className="w-5 h-5" />
-                                    </div>
-                                </div>
-                                <div className="mt-4">
-                                    <h3 className="text-3xl font-black text-zinc-900 dark:text-white tracking-tight">
-                                        {s.value}
-                                    </h3>
-                                    <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-1.5 flex items-center gap-1">
-                                        <span className="inline-block w-1.5 h-1.5 bg-zinc-300 dark:bg-zinc-600 rounded-full"></span>
-                                        {s.desc}
-                                    </p>
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
+                <Section
+                    title="نظرة عامة على المجموعات"
+                    icon={<Users className="w-5 h-5 text-purple-500" />}
+                    count={groups.length}
+                    empty="لا توجد مجموعات حالية"
+                >
+                    {groups.map((g) => (
+                        <Link
+                            key={g.id}
+                            href={route("groups.show", g.id)}
+                            className={item}
+                        >
+                            <p className="font-bold truncate">{g.name}</p>
+                            <Line
+                                label="عدد العملاء:"
+                                value={g.customers_count ?? 0}
+                            />
+                            <Line
+                                label="دفعوا:"
+                                value={g.paid_customers_count ?? 0}
+                                color="text-emerald-600"
+                            />
+                            <Line
+                                label="لم يدفعوا:"
+                                value={g.unpaid_customers_count ?? 0}
+                                color="text-red-600"
+                            />
+                        </Link>
+                    ))}
+                </Section>
 
-                {/* ===== CHART + RECENT ACTIVITIES ===== */}
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* CHART */}
-                    <div className="bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-6 lg:col-span-2 shadow-sm">
-                        <div className="flex items-center justify-between mb-6">
-                            <h3 className="font-black text-lg flex items-center gap-2">
-                                <TrendingUp className="w-5 h-5 text-emerald-500" />
-                                إحصائيات التأشيرات الشهرية
-                            </h3>
-                            <span className="text-xs text-zinc-400 dark:text-zinc-500 font-medium">
-                                الشهور الهجرية
-                            </span>
+                <Section
+                    title="نظرة عامة على الحقائب"
+                    icon={<Briefcase className="w-5 h-5 text-emerald-500" />}
+                    count={bags.length}
+                    empty="لا توجد حقائب حالية"
+                >
+                    {bags.map((b) => (
+                        <Link
+                            key={b.id}
+                            href={route("bags.show", b.id)}
+                            className={item}
+                        >
+                            <p className="font-bold truncate">{b.name}</p>
+                            <Line
+                                label="عدد العملاء:"
+                                value={b.customers_count ?? 0}
+                            />
+                        </Link>
+                    ))}
+                </Section>
+
+                <Section
+                    title="سجل التأشيرات المتاحة"
+                    icon={<FileCheck className="w-5 h-5 text-blue-500" />}
+                    count={visas.length}
+                    empty="لا توجد تأشيرات مسجلة"
+                >
+                    {visas.map((v) => (
+                        <div key={v.id} className={item}>
+                            <p className="font-bold truncate">{v.name}</p>
+                            <Line
+                                label="القنصلية:"
+                                value={v.consulate ?? "—"}
+                            />
+                            <Line
+                                label="تاريخ الإضافة:"
+                                value={new Date(
+                                    v.created_at,
+                                ).toLocaleDateString("ar-EG")}
+                            />
                         </div>
-
-                        <div className="h-64 flex items-end gap-3 sm:gap-4 px-2 pt-4">
-                            {chartData.map((d, i) => (
-                                <div
-                                    key={i}
-                                    className="flex-1 flex flex-col items-center justify-end h-full group relative"
-                                >
-                                    <div className="absolute -top-6 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[11px] px-2 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow font-bold pointer-events-none">
-                                        {d.value}
-                                    </div>
-
-                                    <div
-                                        className="w-full bg-gradient-to-t from-emerald-600 to-emerald-400 dark:from-emerald-500 dark:to-emerald-300 rounded-t-xl group-hover:from-emerald-500 group-hover:to-emerald-300 transition-all duration-300 shadow-sm"
-                                        style={{
-                                            height: `${(d.value / 120) * 100}%`,
-                                        }}
-                                    />
-                                    <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mt-3 whitespace-nowrap">
-                                        {d.month}
-                                    </span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* RECENT ACTIVITIES */}
-                    <div className="bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-6 shadow-sm flex flex-col">
-                        <h3 className="font-black text-lg mb-5 flex items-center gap-2">
-                            <Clock className="w-5 h-5 text-amber-500" />
-                            آخر التأشيرات المضافة
-                        </h3>
-
-                        <div className="space-y-4 flex-1 overflow-y-auto max-h-[260px] pr-1">
-                            {recentActivities.length === 0 ? (
-                                <p className="text-sm text-zinc-400 text-center py-8">
-                                    لا توجد تأشيرات مضافة حديثاً
-                                </p>
-                            ) : (
-                                recentActivities.map((a) => (
-                                    <div
-                                        key={a.id}
-                                        className="flex items-start justify-between p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-100 dark:border-zinc-800/40 hover:bg-zinc-100/70 dark:hover:bg-zinc-900 transition-colors"
-                                    >
-                                        <div className="space-y-1 pl-2">
-                                            <p className="text-sm font-bold text-zinc-900 dark:text-white truncate max-w-[180px]">
-                                                {a.name}
-                                            </p>
-                                            <p className="text-xs text-zinc-400 dark:text-zinc-500 flex items-center gap-1">
-                                                <span className="font-medium text-zinc-500 dark:text-zinc-400">
-                                                    القنصلية:
-                                                </span>{" "}
-                                                {a.sponsor}
-                                            </p>
-                                        </div>
-                                        <span className="text-[11px] text-zinc-400 dark:text-zinc-500 bg-white dark:bg-zinc-800 px-2 py-1 rounded-md border border-zinc-200/60 dark:border-zinc-700/50 whitespace-nowrap shrink-0">
-                                            {a.time}
-                                        </span>
-                                    </div>
-                                ))
-                            )}
-                        </div>
-                    </div>
-                </div>
-
-                {/* ===== ALL BAGS ===== */}
-                <div className="bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-6 shadow-sm">
-                    <div className="flex items-center justify-between mb-5">
-                        <h3 className="font-black text-lg flex items-center gap-2">
-                            <Briefcase className="w-5 h-5 text-emerald-500" />
-                            نظرة عامة على الحقائب
-                        </h3>
-                        <span className="text-xs bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 px-2.5 py-1 rounded-full font-bold">
-                            {bags.length} حقيبة
-                        </span>
-                    </div>
-
-                    {bags.length === 0 ? (
-                        <p className="text-sm text-zinc-400 text-center py-6">
-                            لا توجد حقائب حالية
-                        </p>
-                    ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                            {bags.map((b) => (
-                                <Link
-                                    key={b.id}
-                                    href={route("bags.show", b.id)}
-                                    className="block bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-100 dark:border-zinc-800/60 rounded-xl p-4 hover:border-emerald-300 dark:hover:border-emerald-900/80 transition-all duration-200 hover:shadow-md"
-                                >
-                                    <p className="font-bold text-zinc-900 dark:text-white truncate">
-                                        {b.name}
-                                    </p>
-
-                                    <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-zinc-200/60 dark:border-zinc-800/60">
-                                        <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                                            عدد العملاء:
-                                        </span>
-                                        <span className="text-xs font-black bg-zinc-200/60 dark:bg-zinc-800 px-2 py-0.5 rounded text-zinc-700 dark:text-zinc-300">
-                                            {b.customers_count ?? 0}
-                                        </span>
-                                    </div>
-                                </Link>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                {/* ===== ALL GROUPS ===== */}
-                <div className="bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-6 shadow-sm">
-                    <div className="flex items-center justify-between mb-5">
-                        <h3 className="font-black text-lg flex items-center gap-2">
-                            <Users className="w-5 h-5 text-purple-500" />
-                            نظرة عامة على المجموعات
-                        </h3>
-                        <span className="text-xs bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 px-2.5 py-1 rounded-full font-bold">
-                            {groups.length} مجموعة
-                        </span>
-                    </div>
-
-                    {groups.length === 0 ? (
-                        <p className="text-sm text-zinc-400 text-center py-6">
-                            لا توجد مجموعات حالية
-                        </p>
-                    ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                            {groups.map((g) => {
-                                const total = g.customers_count ?? 0;
-                                const paid = g.paid_customers_count ?? 0;
-                                const unpaid = g.unpaid_customers_count ?? 0;
-
-                                return (
-                                    <Link
-                                        key={g.id}
-                                        href={route("groups.show", g.id)}
-                                        className="block bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-100 dark:border-zinc-800/60 rounded-xl p-4 hover:border-purple-300 dark:hover:border-purple-900/80 transition-all duration-200 hover:shadow-md"
-                                    >
-                                        <p className="font-bold text-zinc-900 dark:text-white truncate">
-                                            {g.name}
-                                        </p>
-
-                                        <div className="mt-3 pt-2.5 border-t border-zinc-200/60 dark:border-zinc-800/60 space-y-2">
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                                                    عدد العملاء:
-                                                </span>
-                                                <span className="text-xs font-black bg-zinc-200/60 dark:bg-zinc-800 px-2 py-0.5 rounded text-zinc-700 dark:text-zinc-300">
-                                                    {total}
-                                                </span>
-                                            </div>
-
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                                                    دفعوا:
-                                                </span>
-                                                <span
-                                                    className={`text-xs font-black px-2 py-0.5 rounded ${
-                                                        paid > 0
-                                                            ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"
-                                                            : "bg-zinc-200/60 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
-                                                    }`}
-                                                >
-                                                    {paid}
-                                                </span>
-                                            </div>
-
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-xs text-zinc-400 dark:text-zinc-500">
-                                                    لم يدفعوا:
-                                                </span>
-                                                <span
-                                                    className={`text-xs font-black px-2 py-0.5 rounded ${
-                                                        unpaid > 0
-                                                            ? "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400"
-                                                            : "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"
-                                                    }`}
-                                                >
-                                                    {unpaid}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </Link>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
-
-                {/* ===== ALL VISAS ===== */}
-                <div className="bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl p-6 shadow-sm">
-                    <div className="flex items-center justify-between mb-5">
-                        <h3 className="font-black text-lg flex items-center gap-2">
-                            <FileCheck className="w-5 h-5 text-blue-500" />
-                            سجل التأشيرات المتاحة
-                        </h3>
-                        <span className="text-xs bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 px-2.5 py-1 rounded-full font-bold">
-                            {visas.length} تأشيرة
-                        </span>
-                    </div>
-
-                    {visas.length === 0 ? (
-                        <p className="text-sm text-zinc-400 text-center py-6">
-                            لا توجد تأشيرات مسجلة
-                        </p>
-                    ) : (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                            {visas.map((v) => (
-                                <div
-                                    key={v.id}
-                                    className="bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-100 dark:border-zinc-800/60 rounded-xl p-4 flex flex-col justify-between hover:border-blue-300 dark:hover:border-blue-900/80 transition-all duration-200"
-                                >
-                                    <div>
-                                        <p className="font-bold text-zinc-900 dark:text-white line-clamp-1">
-                                            {v.name}
-                                        </p>
-                                        <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-2 flex items-center justify-between">
-                                            <span>القنصلية:</span>
-                                            <span className="font-medium text-zinc-700 dark:text-zinc-300 max-w-[120px] truncate">
-                                                {v.consulate ?? "—"}
-                                            </span>
-                                        </p>
-                                    </div>
-
-                                    <div className="mt-4 pt-3 border-t border-zinc-200/60 dark:border-zinc-800/60 flex items-center justify-between">
-                                        <span className="text-[10px] font-medium text-zinc-400 dark:text-zinc-500">
-                                            {new Date(
-                                                v.created_at,
-                                            ).toLocaleDateString("ar-EG")}
-                                        </span>
-                                        <span className="text-[10px] font-bold px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/30 rounded">
-                                            نشطة
-                                        </span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
+                    ))}
+                </Section>
             </div>
         </AppLayout>
     );
