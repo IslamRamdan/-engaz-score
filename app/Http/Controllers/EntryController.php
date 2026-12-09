@@ -13,10 +13,17 @@ use Inertia\Inertia;
 
 class EntryController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $validated = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        // لو مفيش تاريخ مبعوت بنعرض النهارده
+        $date = $validated['date'] ?? today()->toDateString();
+
         $entries = Entry::with(['customer', 'treasury', 'paymentMethod'])
-            ->whereDate('created_at', today())
+            ->whereDate('created_at', $date)
             ->latest()
             ->get();
 
@@ -32,7 +39,6 @@ class EntryController extends Controller
             ->orderBy('name_ar')
             ->get();
 
-
         $treasuries = Treasury::all();
         $paymentMethods = PaymentMethod::all();
 
@@ -41,6 +47,7 @@ class EntryController extends Controller
             'customers' => $customers,
             'treasuries' => $treasuries,
             'paymentMethods' => $paymentMethods,
+            'selectedDate' => $date,
         ]);
     }
 

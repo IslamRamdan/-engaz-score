@@ -53,6 +53,7 @@ interface Props {
     customers: Customer[];
     treasuries: Treasury[];
     paymentMethods: PaymentMethod[];
+    selectedDate: string;
     [key: string]: any;
 }
 
@@ -809,6 +810,7 @@ const FILTERS: { key: "all" | Status; label: string }[] = [
 function CustomersAccounts({ customers }: { customers: Customer[] }) {
     const [q, setQ] = useState("");
     const [filter, setFilter] = useState<"all" | Status>("all");
+    const [exporting, setExporting] = useState(false);
 
     const all = useMemo(
         () =>
@@ -885,6 +887,72 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
         0,
     );
 
+    // تصدير كل العملاء لملف Excel (مش متأثر بالبحث أو الفلتر الحالي)
+    const exportExcel = async () => {
+        setExporting(true);
+        try {
+            // تحميل المكتبة وقت الحاجة بس عشان ما تتقلش الـ bundle
+            const XLSX = await import("xlsx");
+
+            const data: Record<string, string | number>[] = all.map(
+                ({ c, due, paid, remaining, status, percent }) => ({
+                    "اسم العميل": c.name_ar,
+                    "رقم الهاتف": c.phone ?? "",
+                    المجموعات: (c.groups ?? [])
+                        .map((g) => g.name ?? g.name_ar ?? "")
+                        .join("، "),
+                    "إجمالي الاستحقاق": due,
+                    "صافي المدفوع (مدين - دائن)": paid,
+                    المتبقي: remaining > 0 ? remaining : 0,
+                    "رصيد للعميل": remaining < 0 ? Math.abs(remaining) : 0,
+                    "نسبة السداد %": percent,
+                    الحالة: STATUS_META[status].label,
+                }),
+            );
+
+            // صف الإجمالي
+            data.push({
+                "اسم العميل": "الإجمالي",
+                "رقم الهاتف": "",
+                المجموعات: "",
+                "إجمالي الاستحقاق": all.reduce((s, r) => s + r.due, 0),
+                "صافي المدفوع (مدين - دائن)": all.reduce(
+                    (s, r) => s + r.paid,
+                    0,
+                ),
+                المتبقي: all.reduce((s, r) => s + Math.max(r.remaining, 0), 0),
+                "رصيد للعميل": all.reduce(
+                    (s, r) => s + Math.max(-r.remaining, 0),
+                    0,
+                ),
+                "نسبة السداد %": "",
+                الحالة: "",
+            });
+
+            const ws = XLSX.utils.json_to_sheet(data);
+            ws["!cols"] = [
+                { wch: 28 },
+                { wch: 16 },
+                { wch: 28 },
+                { wch: 18 },
+                { wch: 24 },
+                { wch: 14 },
+                { wch: 14 },
+                { wch: 14 },
+                { wch: 14 },
+            ];
+
+            const wb = XLSX.utils.book_new();
+            wb.Workbook = { Views: [{ RTL: true }] }; // الشيت يفتح من اليمين
+            XLSX.utils.book_append_sheet(wb, ws, "حسابات العملاء");
+
+            const date = new Date().toISOString().slice(0, 10);
+            XLSX.writeFile(wb, `حسابات-العملاء-${date}.xlsx`);
+        } finally {
+            setExporting(false);
+        }
+    };
+
     return (
         <div className={`${card} overflow-hidden`}>
             <div className="flex flex-wrap items-center gap-3 border-b border-gray-200 px-5 py-4 dark:border-neutral-800">
@@ -931,6 +999,28 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
                         </button>
                     ))}
                 </div>
+
+                <button
+                    type="button"
+                    onClick={exportExcel}
+                    disabled={exporting || all.length === 0}
+                    className="ms-auto inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-emerald-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    <svg
+                        className="h-4 w-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth={1.8}
+                    >
+                        <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
+                        />
+                    </svg>
+                    {exporting ? "جاري التصدير..." : "تصدير Excel"}
+                </button>
             </div>
 
             {rows.length === 0 ? (
@@ -1104,6 +1194,7 @@ export default function Index({
     customers,
     treasuries,
     paymentMethods,
+    selectedDate,
 }: Props) {
     const { data, setData, post, processing, errors, reset } = useForm<{
         customer_id: string;
@@ -1127,6 +1218,22 @@ export default function Index({
 
     const totalDebit = entries.reduce((s, e) => s + Number(e.debit || 0), 0);
     const totalCredit = entries.reduce((s, e) => s + Number(e.credit || 0), 0);
+
+    const todayStr = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD بتوقيت الجهاز
+
+    const changeDate = (date: string) => {
+        if (!date) return;
+        router.get(
+            "/entries",
+            { date },
+            {
+                only: ["entries", "selectedDate"], // بيجيب القيود بس من غير ما يعيد تحميل العملاء
+                preserveState: true, // الفورم ما يتمسحش
+                preserveScroll: true,
+                replace: true,
+            },
+        );
+    };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -1365,13 +1472,33 @@ export default function Index({
 
                     {/* ===== سجل القيود ===== */}
                     <div className={`${card} overflow-hidden`}>
-                        <div className="flex items-center justify-between border-b border-gray-200 px-5 py-4 dark:border-neutral-800">
-                            <h3 className="text-base font-semibold text-gray-900 dark:text-white">
-                                سجل القيود
-                            </h3>
-                            <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                                {entries.length} قيد
-                            </span>
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-5 py-4 dark:border-neutral-800">
+                            <div className="flex items-center gap-3">
+                                <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+                                    سجل القيود
+                                </h3>
+                                <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                                    {entries.length} قيد
+                                </span>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                {selectedDate !== todayStr && (
+                                    <button
+                                        type="button"
+                                        onClick={() => changeDate(todayStr)}
+                                        className="rounded-lg bg-gray-100 px-3 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
+                                    >
+                                        اليوم
+                                    </button>
+                                )}
+                                <input
+                                    type="date"
+                                    value={selectedDate}
+                                    onChange={(e) => changeDate(e.target.value)}
+                                    className={`${field} !w-auto tabular-nums [color-scheme:light] dark:[color-scheme:dark]`}
+                                />
+                            </div>
                         </div>
 
                         {entries.length === 0 ? (
@@ -1390,7 +1517,9 @@ export default function Index({
                                     />
                                 </svg>
                                 <p className="text-sm">
-                                    مفيش قيود متسجلة لحد دلوقتي.
+                                    {selectedDate === todayStr
+                                        ? "مفيش قيود متسجلة النهارده لحد دلوقتي."
+                                        : "مفيش قيود متسجلة في اليوم ده."}
                                 </p>
                             </div>
                         ) : (
