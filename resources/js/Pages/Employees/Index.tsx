@@ -1,14 +1,16 @@
 import React, { useState } from "react";
 import AppLayout from "@/Layouts/AppLayout";
-import { Head, router } from "@inertiajs/react";
+import { Head, Link, router } from "@inertiajs/react";
 import EmployeeForm from "./Partials/EmployeeForm";
+import Can from "@/Components/Can";
+import { usePermission } from "@/hooks/usePermission";
 
 interface Employee {
     id: number;
     name: string;
     email: string;
     phone: string | null;
-    role: "owner" | "admin" | "employee"; // إضافة الصلاحية هنا للـ TypeScript
+    role: "owner" | "admin" | "employee";
     is_active: boolean | number;
     created_at: string;
 }
@@ -18,13 +20,13 @@ interface Props {
 }
 
 export default function Index({ employees }: Props) {
+    const { canAny } = usePermission();
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(
         null,
     );
     const [searchTerm, setSearchTerm] = useState("");
 
-    // تصفية الموظفين بناءً على الاسم أو البريد الإلكتروني أو الهاتف
     const filteredEmployees = employees.filter(
         (e) =>
             e.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -52,7 +54,6 @@ export default function Index({ employees }: Props) {
         }
     };
 
-    // دالة مساعدة لتنسيق شارات الصلاحية بألوان مختلفة ونصوص عربية واضحة
     const renderRoleBadge = (role: Employee["role"]) => {
         switch (role) {
             case "owner":
@@ -78,6 +79,12 @@ export default function Index({ employees }: Props) {
         }
     };
 
+    const hasAnyAction = canAny([
+        "employees.edit",
+        "employees.delete",
+        "permissions.manage",
+    ]);
+
     return (
         <AppLayout>
             <Head title="إدارة الموظفين" />
@@ -95,25 +102,38 @@ export default function Index({ employees }: Props) {
                         </p>
                     </div>
 
-                    <button
-                        onClick={openCreateModal}
-                        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm transition-all shadow-xs hover:shadow-md shadow-emerald-100/50 dark:shadow-none cursor-pointer"
-                    >
-                        <svg
-                            className="w-5 h-5"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth="2"
-                                d="M12 4v16m8-8H4"
-                            />
-                        </svg>
-                        إضافة موظف جديد
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Can permission="permissions.manage">
+                            <Link
+                                href="/users/permissions"
+                                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm transition-all"
+                            >
+                                إدارة الصلاحيات
+                            </Link>
+                        </Can>
+
+                        <Can permission="employees.create">
+                            <button
+                                onClick={openCreateModal}
+                                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm transition-all shadow-xs hover:shadow-md shadow-emerald-100/50 dark:shadow-none cursor-pointer"
+                            >
+                                <svg
+                                    className="w-5 h-5"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        strokeWidth="2"
+                                        d="M12 4v16m8-8H4"
+                                    />
+                                </svg>
+                                إضافة موظف جديد
+                            </button>
+                        </Can>
+                    </div>
                 </div>
 
                 {/* شريط البحث */}
@@ -173,7 +193,6 @@ export default function Index({ employees }: Props) {
                                         key={employee.id}
                                         className="hover:bg-zinc-50/30 dark:hover:bg-zinc-800/30 transition-colors"
                                     >
-                                        {/* عمود الموظف */}
                                         <td className="px-6 py-4">
                                             <div className="flex items-center gap-3">
                                                 <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-lg">
@@ -193,7 +212,6 @@ export default function Index({ employees }: Props) {
                                             </div>
                                         </td>
 
-                                        {/* عمود رقم الهاتف */}
                                         <td className="px-6 py-4 text-sm text-zinc-600 dark:text-zinc-300 font-medium">
                                             {employee.phone ? (
                                                 <span dir="ltr">
@@ -206,12 +224,10 @@ export default function Index({ employees }: Props) {
                                             )}
                                         </td>
 
-                                        {/* عمود الصلاحية المضاف حديثاً */}
                                         <td className="px-6 py-4 text-center">
                                             {renderRoleBadge(employee.role)}
                                         </td>
 
-                                        {/* عمود حالة الحساب */}
                                         <td className="px-6 py-4 text-center">
                                             {employee.is_active ? (
                                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/50">
@@ -226,53 +242,75 @@ export default function Index({ employees }: Props) {
                                             )}
                                         </td>
 
-                                        {/* الأزرار والعمليات */}
                                         <td className="px-6 py-4">
                                             <div className="flex items-center justify-center gap-2">
-                                                <button
-                                                    onClick={() =>
-                                                        openEditModal(employee)
-                                                    }
-                                                    className="p-2 text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-lg transition-all"
-                                                    title="تعديل"
-                                                >
-                                                    <svg
-                                                        className="w-5 h-5"
-                                                        fill="none"
-                                                        stroke="currentColor"
-                                                        viewBox="0 0 24 24"
+                                                <Can permission="permissions.manage">
+                                                    <Link
+                                                        href={`/users/permissions?user_id=${employee.id}`}
+                                                        className="px-2.5 py-1.5 text-xs font-bold text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-lg transition-all"
+                                                        title="تعديل صلاحيات الموظف"
                                                     >
-                                                        <path
-                                                            strokeLinecap="round"
-                                                            strokeLinejoin="round"
-                                                            strokeWidth="2"
-                                                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                                                        />
-                                                    </svg>
-                                                </button>
-                                                <button
-                                                    onClick={() =>
-                                                        deleteEmployee(
-                                                            employee.id,
-                                                        )
-                                                    }
-                                                    className="p-2 text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition-all"
-                                                    title="حذف"
-                                                >
-                                                    <svg
-                                                        className="w-5 h-5"
-                                                        fill="none"
-                                                        stroke="currentColor"
-                                                        viewBox="0 0 24 24"
+                                                        الصلاحيات
+                                                    </Link>
+                                                </Can>
+
+                                                <Can permission="employees.edit">
+                                                    <button
+                                                        onClick={() =>
+                                                            openEditModal(
+                                                                employee,
+                                                            )
+                                                        }
+                                                        className="p-2 text-zinc-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50 rounded-lg transition-all cursor-pointer"
+                                                        title="تعديل"
                                                     >
-                                                        <path
-                                                            strokeLinecap="round"
-                                                            strokeLinejoin="round"
-                                                            strokeWidth="2"
-                                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                                                        />
-                                                    </svg>
-                                                </button>
+                                                        <svg
+                                                            className="w-5 h-5"
+                                                            fill="none"
+                                                            stroke="currentColor"
+                                                            viewBox="0 0 24 24"
+                                                        >
+                                                            <path
+                                                                strokeLinecap="round"
+                                                                strokeLinejoin="round"
+                                                                strokeWidth="2"
+                                                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
+                                                            />
+                                                        </svg>
+                                                    </button>
+                                                </Can>
+
+                                                <Can permission="employees.delete">
+                                                    <button
+                                                        onClick={() =>
+                                                            deleteEmployee(
+                                                                employee.id,
+                                                            )
+                                                        }
+                                                        className="p-2 text-zinc-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-lg transition-all cursor-pointer"
+                                                        title="حذف"
+                                                    >
+                                                        <svg
+                                                            className="w-5 h-5"
+                                                            fill="none"
+                                                            stroke="currentColor"
+                                                            viewBox="0 0 24 24"
+                                                        >
+                                                            <path
+                                                                strokeLinecap="round"
+                                                                strokeLinejoin="round"
+                                                                strokeWidth="2"
+                                                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                                                            />
+                                                        </svg>
+                                                    </button>
+                                                </Can>
+
+                                                {!hasAnyAction && (
+                                                    <span className="text-xs text-zinc-400">
+                                                        —
+                                                    </span>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>
@@ -280,7 +318,7 @@ export default function Index({ employees }: Props) {
                             ) : (
                                 <tr>
                                     <td
-                                        colSpan={5} // تم تعديلها لتصبح 5 لتغطية العمود الجديد
+                                        colSpan={5}
                                         className="px-6 py-12 text-center text-zinc-400 text-sm italic"
                                     >
                                         لا يوجد موظفين مسجلين حالياً يتطابقون مع
@@ -293,7 +331,6 @@ export default function Index({ employees }: Props) {
                 </div>
             </div>
 
-            {/* الفُورم المنبثق المعدل للموظفين */}
             <EmployeeForm
                 isOpen={isModalOpen}
                 onClose={() => setIsModalOpen(false)}
