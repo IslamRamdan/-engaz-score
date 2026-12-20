@@ -168,4 +168,8 @@ class Customer extends Model
     {
         return $this->hasMany(Entry::class);
     }
+    public function activeGroups()
+    {
+        return $this->groups()->whereNull('groups.archived_at');
+    }
 }

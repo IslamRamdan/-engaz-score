@@ -31,7 +31,7 @@ class EntryController extends Controller
 
         $customers = Customer::query()
             ->when($companyId, fn($q) => $q->where('company_id', $companyId))
-            ->with('groups')
+            ->with(['groups' => fn($q) => $q->whereNull('groups.archived_at')])
             ->withCount('entries')
             ->withSum('entries', 'credit')
             ->withSum('entries', 'debit')
