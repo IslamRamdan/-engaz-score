@@ -13,6 +13,7 @@ interface Customer {
     id: number;
     name_ar: string;
     phone?: string | null;
+    national_id?: string | null;
     entries_count?: number;
     entries_sum_credit?: number | string | null;
     entries_sum_debit?: number | string | null;
@@ -857,7 +858,8 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
             ? all.filter(
                   (r) =>
                       normalize(r.c.name_ar).includes(n) ||
-                      (r.c.phone ?? "").includes(digits),
+                      (r.c.phone ?? "").includes(digits) ||
+                      (r.c.national_id ?? "").includes(digits),
               )
             : all;
     }, [all, q]);
@@ -898,6 +900,7 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
                 ({ c, due, paid, remaining, status, percent }) => ({
                     "اسم العميل": c.name_ar,
                     "رقم الهاتف": c.phone ?? "",
+                    "الرقم القومي": c.national_id ?? "",
                     المجموعات: (c.groups ?? [])
                         .map((g) => g.name ?? g.name_ar ?? "")
                         .join("، "),
@@ -914,6 +917,7 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
             data.push({
                 "اسم العميل": "الإجمالي",
                 "رقم الهاتف": "",
+                "الرقم القومي": "",
                 المجموعات: "",
                 "إجمالي الاستحقاق": all.reduce((s, r) => s + r.due, 0),
                 "صافي المدفوع (مدين - دائن)": all.reduce(
@@ -933,6 +937,7 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
             ws["!cols"] = [
                 { wch: 28 },
                 { wch: 16 },
+                { wch: 20 },
                 { wch: 28 },
                 { wch: 18 },
                 { wch: 24 },
@@ -978,7 +983,7 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
                         type="text"
                         value={q}
                         onChange={(e) => setQ(e.target.value)}
-                        placeholder="بحث بالاسم أو الرقم..."
+                        placeholder="بحث بالاسم أو الهاتف أو الرقم القومي..."
                         className={`${field} rounded-full pl-9`}
                     />
                 </div>
@@ -1039,6 +1044,9 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
                                     رقم الهاتف
                                 </th>
                                 <th className="px-3 py-3 font-medium">
+                                    الرقم القومي
+                                </th>
+                                <th className="px-3 py-3 font-medium">
                                     المجموعات
                                 </th>
                                 <th className="px-3 py-3 font-medium">
@@ -1084,6 +1092,20 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
                                                 >
                                                     {c.phone}
                                                 </a>
+                                            ) : (
+                                                <span className="text-gray-300 dark:text-neutral-600">
+                                                    —
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td className="px-3 py-3.5">
+                                            {c.national_id ? (
+                                                <span
+                                                    dir="ltr"
+                                                    className="inline-block tabular-nums text-gray-700 dark:text-neutral-300"
+                                                >
+                                                    {c.national_id}
+                                                </span>
                                             ) : (
                                                 <span className="text-gray-300 dark:text-neutral-600">
                                                     —
@@ -1165,7 +1187,7 @@ function CustomersAccounts({ customers }: { customers: Customer[] }) {
                         <tfoot className="border-t border-gray-200 bg-gray-50 text-sm font-bold dark:border-neutral-800 dark:bg-black/30">
                             <tr>
                                 <td
-                                    colSpan={3}
+                                    colSpan={4}
                                     className="px-5 py-3.5 text-gray-700 dark:text-neutral-300"
                                 >
                                     الإجمالي
@@ -1220,6 +1242,67 @@ export default function Index({
     const totalCredit = entries.reduce((s, e) => s + Number(e.credit || 0), 0);
 
     const todayStr = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD بتوقيت الجهاز
+
+    const [exportingEntries, setExportingEntries] = useState(false);
+
+    // تصدير قيود اليوم المختار لملف Excel
+    const exportEntriesExcel = async () => {
+        setExportingEntries(true);
+        try {
+            // تحميل المكتبة وقت الحاجة بس
+            const XLSX = await import("xlsx");
+
+            const data: Record<string, string | number>[] = entries.map((e) => {
+                const src = receiptSrc(e);
+                return {
+                    العميل: e.customer?.name_ar ?? "",
+                    "الرقم القومي": e.customer?.national_id ?? "",
+                    الخزنة: e.treasury?.name ?? "",
+                    "طريقة الاستلام": e.payment_method?.name ?? "",
+                    مدين: Number(e.debit || 0),
+                    دائن: Number(e.credit || 0),
+                    الوصف: e.description ?? "",
+                    الإيصال: src
+                        ? src.startsWith("http")
+                            ? src
+                            : `${window.location.origin}${src}`
+                        : "",
+                };
+            });
+
+            // صف الإجمالي
+            data.push({
+                العميل: "الإجمالي",
+                "الرقم القومي": "",
+                الخزنة: "",
+                "طريقة الاستلام": "",
+                مدين: totalDebit,
+                دائن: totalCredit,
+                الوصف: "",
+                الإيصال: "",
+            });
+
+            const ws = XLSX.utils.json_to_sheet(data);
+            ws["!cols"] = [
+                { wch: 28 },
+                { wch: 20 },
+                { wch: 18 },
+                { wch: 18 },
+                { wch: 14 },
+                { wch: 14 },
+                { wch: 32 },
+                { wch: 40 },
+            ];
+
+            const wb = XLSX.utils.book_new();
+            wb.Workbook = { Views: [{ RTL: true }] }; // الشيت يفتح من اليمين
+            XLSX.utils.book_append_sheet(wb, ws, "القيود");
+
+            XLSX.writeFile(wb, `القيود-${selectedDate}.xlsx`);
+        } finally {
+            setExportingEntries(false);
+        }
+    };
 
     const changeDate = (date: string) => {
         if (!date) return;
@@ -1483,6 +1566,31 @@ export default function Index({
                             </div>
 
                             <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={exportEntriesExcel}
+                                    disabled={
+                                        exportingEntries || entries.length === 0
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-emerald-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    <svg
+                                        className="h-4 w-4"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke="currentColor"
+                                        strokeWidth={1.8}
+                                    >
+                                        <path
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
+                                        />
+                                    </svg>
+                                    {exportingEntries
+                                        ? "جاري التصدير..."
+                                        : "تصدير Excel"}
+                                </button>
                                 {selectedDate !== todayStr && (
                                     <button
                                         type="button"
@@ -1531,6 +1639,9 @@ export default function Index({
                                                 العميل
                                             </th>
                                             <th className="px-3 py-3 font-medium">
+                                                الرقم القومي
+                                            </th>
+                                            <th className="px-3 py-3 font-medium">
                                                 الخزنة
                                             </th>
                                             <th className="px-3 py-3 font-medium">
@@ -1559,6 +1670,24 @@ export default function Index({
                                             >
                                                 <td className="px-5 py-3.5 font-medium text-gray-900 dark:text-gray-100">
                                                     {entry.customer?.name_ar}
+                                                </td>
+                                                <td className="px-3 py-3.5">
+                                                    {entry.customer
+                                                        ?.national_id ? (
+                                                        <span
+                                                            dir="ltr"
+                                                            className="inline-block tabular-nums text-gray-700 dark:text-neutral-300"
+                                                        >
+                                                            {
+                                                                entry.customer
+                                                                    .national_id
+                                                            }
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-gray-300 dark:text-neutral-600">
+                                                            —
+                                                        </span>
+                                                    )}
                                                 </td>
                                                 <td className="px-3 py-3.5 text-gray-700 dark:text-neutral-300">
                                                     {entry.treasury?.name}
@@ -1635,7 +1764,7 @@ export default function Index({
                                     <tfoot className="border-t border-gray-200 bg-gray-50 text-sm font-bold dark:border-neutral-800 dark:bg-black/30">
                                         <tr>
                                             <td
-                                                colSpan={3}
+                                                colSpan={4}
                                                 className="px-5 py-3.5 text-gray-700 dark:text-neutral-300"
                                             >
                                                 الإجمالي
