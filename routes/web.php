@@ -63,12 +63,16 @@ Route::get('/dashboard', function () {
     });
 
     return Inertia::render('Dashboard', [
-        'groups' => Group::where('company_id', $companyId)->active()
+        'groups' => Group::where('company_id', $companyId)
+            ->active()
+            ->with('visa:id,name')
             ->withCount([
                 'customers',
                 'customers as paid_customers_count' => fn($q) => $q->whereRaw("$net > 0"),
                 'customers as unpaid_customers_count' => fn($q) => $q->whereRaw("$net <= 0"),
-            ])->latest()->get(),
+            ])
+            ->latest()
+            ->get(),
         'visas' => Visa::where('company_id', $companyId)
             ->with([
                 'sponsor',

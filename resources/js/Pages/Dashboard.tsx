@@ -6,6 +6,7 @@ import { Users, FileCheck, Briefcase } from "lucide-react";
 type Group = {
     id: number;
     name: string;
+    visa?: { id: number; name: string } | null;
     customers_count?: number;
     paid_customers_count?: number;
     unpaid_customers_count?: number;
@@ -412,6 +413,10 @@ export default function Dashboard({ groups, visas, bags = [], stats }: Props) {
                             className={item}
                         >
                             <p className="font-bold truncate">{g.name}</p>
+                            <Line
+                                label="التأشيرة:"
+                                value={g.visa?.name || "غير محددة"}
+                            />
                             <Line
                                 label="عدد العملاء:"
                                 value={g.customers_count ?? 0}
