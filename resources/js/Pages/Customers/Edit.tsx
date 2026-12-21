@@ -22,6 +22,7 @@ import {
     Scissors,
     Loader2,
     ScanText,
+    Download,
 } from "lucide-react";
 
 interface Due {
@@ -472,6 +473,38 @@ function ImageRow({
         if (inputRef.current) inputRef.current.value = "";
     };
 
+    // تنزيل الملف: الجديد (File) أو الحالي من الـ storage
+    const handleDownload = async () => {
+        try {
+            let blob: Blob;
+            let name: string;
+
+            if (value) {
+                blob = value;
+                name = value.name;
+            } else if (current) {
+                const res = await fetch(`/storage/${current}`);
+                if (!res.ok) throw new Error("download failed");
+                blob = await res.blob();
+                name = current.split("/").pop() || "file";
+            } else {
+                return;
+            }
+
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch {
+            // لو فشل نفتحه في تبويب جديد
+            if (current) window.open(`/storage/${current}`, "_blank");
+        }
+    };
+
     const thumbUrl = preview ?? (current ? `/storage/${current}` : null);
     const isPdf = value && !value.type.startsWith("image/");
     const canCrop = value && value.type.startsWith("image/");
@@ -539,6 +572,16 @@ function ImageRow({
                         >
                             <Scissors className="w-3 h-3" />
                             اقتصاص
+                        </button>
+                    )}
+                    {(value || current) && (
+                        <button
+                            type="button"
+                            onClick={handleDownload}
+                            className="flex items-center justify-center gap-1.5 text-[10px] font-black text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800 rounded-lg px-2.5 py-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors whitespace-nowrap"
+                        >
+                            <Download className="w-3 h-3" />
+                            تنزيل
                         </button>
                     )}
                     {(value || current) && (

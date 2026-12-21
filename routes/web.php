@@ -69,7 +69,26 @@ Route::get('/dashboard', function () {
                 'customers as paid_customers_count' => fn($q) => $q->whereRaw("$net > 0"),
                 'customers as unpaid_customers_count' => fn($q) => $q->whereRaw("$net <= 0"),
             ])->latest()->get(),
-        'visas' => Visa::where('company_id', $companyId)->latest()->get(),
+        'visas' => Visa::where('company_id', $companyId)
+            ->with([
+                'sponsor',
+                'groups.customers' => fn($q) => $q
+                    ->select('customers.id')
+                    ->selectRaw("($net) as balance"),
+            ])
+            ->latest()->get()
+            ->map(function ($visa) {
+                // العميل بيتعد مرة واحدة حتى لو في أكتر من مجموعة في نفس التأشيرة
+                $customers = $visa->groups->flatMap->customers->unique('id');
+                $paid = $customers->where('balance', '>', 0)->count();
+
+                $visa->customers_count = $customers->count();
+                $visa->paid_customers_count = $paid;
+                $visa->unpaid_customers_count = $customers->count() - $paid;
+                $visa->unsetRelation('groups'); // عشان ما تتبعتش للصفحة
+
+                return $visa;
+            }),
         'bags' => Bag::where('company_id', $companyId)->withCount('customers')->latest()->get(),
         'stats' => [
             'customers' => $customers()->count(),
@@ -172,6 +191,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware('permission:visas.edit')->name('visas.update');
     Route::delete('/visas/{visa}', [VisaController::class, 'destroy'])
         ->middleware('permission:visas.delete')->name('visas.destroy');
+    Route::get('visas/{visa}/financial-report', [VisaController::class, 'financialReport'])
+        ->name('visas.financial_report');
 });
 
 Route::middleware(['auth'])->group(function () {
@@ -218,6 +239,8 @@ Route::middleware(['auth'])->group(function () {
 
     Route::post('/customers/extract-passport', [CustomerController::class, 'extractPassport'])
         ->middleware('permission:customers.create')->name('customers.extract-passport');
+
+    Route::get('/visas/{visa}/customers', [VisaController::class, 'customers'])->name('visas.customers');
 });
 
 Route::middleware(['auth'])->prefix('groups')->name('groups.')->group(function () {

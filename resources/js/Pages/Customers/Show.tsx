@@ -15,6 +15,7 @@ import {
     MessageCircle,
     Copy,
     Check,
+    Download,
 } from "lucide-react";
 
 interface Delegate {
@@ -163,7 +164,7 @@ function InfoField({
     );
 }
 
-// ─── مكوّن صف صورة للعرض فقط ──────────────────────────────────────────────────
+// ─── مكوّن صف صورة للعرض فقط (مع زرار تنزيل) ─────────────────────────────────
 function ImageDisplay({
     label,
     path,
@@ -174,6 +175,33 @@ function ImageDisplay({
     icon: React.ElementType;
 }) {
     const isPdf = path ? path.toLowerCase().endsWith(".pdf") : false;
+    const [downloading, setDownloading] = useState(false);
+
+    // تنزيل الملف بنفس اسمه على السيرفر
+    const handleDownload = async () => {
+        if (!path) return;
+        setDownloading(true);
+        try {
+            const res = await fetch(`/storage/${path}`);
+            if (!res.ok) throw new Error("download failed");
+            const blob = await res.blob();
+            const name = path.split("/").pop() || "file";
+
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch {
+            // لو فشل نفتحه في تبويب جديد
+            window.open(`/storage/${path}`, "_blank");
+        } finally {
+            setDownloading(false);
+        }
+    };
 
     return (
         <div className="border border-zinc-100 dark:border-zinc-800 rounded-xl overflow-hidden bg-white dark:bg-zinc-900/60 flex items-center">
@@ -209,6 +237,19 @@ function ImageDisplay({
                     </p>
                 )}
             </div>
+            {path && (
+                <div className="px-3 flex-shrink-0">
+                    <button
+                        type="button"
+                        onClick={handleDownload}
+                        disabled={downloading}
+                        className="flex items-center justify-center gap-1.5 text-[10px] font-black text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800 rounded-lg px-2.5 py-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors whitespace-nowrap disabled:opacity-50"
+                    >
+                        <Download className="w-3 h-3" />
+                        {downloading ? "جاري..." : "تنزيل"}
+                    </button>
+                </div>
+            )}
         </div>
     );
 }

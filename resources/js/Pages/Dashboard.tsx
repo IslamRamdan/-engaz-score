@@ -10,11 +10,25 @@ type Group = {
     paid_customers_count?: number;
     unpaid_customers_count?: number;
 };
+type Sponsor = {
+    id: number;
+    name: string;
+    address?: string | null;
+    id_number?: string | null;
+    country?: string | null;
+};
 type Visa = {
     id: number;
     name: string;
-    consulate?: string;
+    type?: string | null;
+    issue_number?: string | null;
+    consulate?: string | null;
+    issue_date_hijri?: string | null;
     created_at: string;
+    sponsor?: Sponsor | null;
+    customers_count?: number;
+    paid_customers_count?: number;
+    unpaid_customers_count?: number;
 };
 type Bag = { id: number; name: string; customers_count?: number };
 
@@ -84,6 +98,12 @@ function Bars({ title, rows }: { title: string; rows: Row[] }) {
         </div>
     );
 }
+
+const visaTypes: Record<string, string> = {
+    work_temp_hajj_umrah: "تأشيرة العمل المؤقت للحج والعمرة",
+    work: "تأشيرة عمل",
+    temporary_work: "تأشيرة عمل مؤقت",
+};
 
 const colors = [
     "#10b981",
@@ -362,8 +382,8 @@ function Line({
 }) {
     return (
         <div className="flex justify-between gap-2 text-xs mt-2">
-            <span className="text-zinc-400">{label}</span>
-            <b className={color}>{value}</b>
+            <span className="text-zinc-400 shrink-0">{label}</span>
+            <b className={`min-w-0 break-words text-left ${color}`}>{value}</b>
         </div>
     );
 }
@@ -438,19 +458,71 @@ export default function Dashboard({ groups, visas, bags = [], stats }: Props) {
                     empty="لا توجد تأشيرات مسجلة"
                 >
                     {visas.map((v) => (
-                        <div key={v.id} className={item}>
+                        <Link
+                            key={v.id}
+                            href={route("visas.customers", v.id)}
+                            className={item}
+                        >
                             <p className="font-bold truncate">{v.name}</p>
                             <Line
-                                label="القنصلية:"
-                                value={v.consulate ?? "—"}
+                                label="النوع:"
+                                value={
+                                    v.type ? (visaTypes[v.type] ?? v.type) : "—"
+                                }
                             />
+                            <Line
+                                label="رقم الإصدار:"
+                                value={v.issue_number || "—"}
+                            />
+                            <Line
+                                label="القنصلية:"
+                                value={v.consulate || "—"}
+                            />
+                            <Line
+                                label="تاريخ الإصدار (هجري):"
+                                value={v.issue_date_hijri || "—"}
+                            />
+                            <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-800">
+                                <Line
+                                    label="الكفيل:"
+                                    value={v.sponsor?.name || "—"}
+                                />
+                                <Line
+                                    label="رقم هوية الكفيل:"
+                                    value={v.sponsor?.id_number || "—"}
+                                />
+                                <Line
+                                    label="عنوان الكفيل:"
+                                    value={v.sponsor?.address || "—"}
+                                />
+                                <Line
+                                    label="دولة الكفيل:"
+                                    value={v.sponsor?.country || "—"}
+                                />
+                            </div>
+                            <div className="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-800">
+                                <Line
+                                    label="عدد العملاء:"
+                                    value={v.customers_count ?? 0}
+                                />
+                                <Line
+                                    label="دفعوا:"
+                                    value={v.paid_customers_count ?? 0}
+                                    color="text-emerald-600"
+                                />
+                                <Line
+                                    label="لم يدفعوا:"
+                                    value={v.unpaid_customers_count ?? 0}
+                                    color="text-red-600"
+                                />
+                            </div>
                             <Line
                                 label="تاريخ الإضافة:"
                                 value={new Date(
                                     v.created_at,
                                 ).toLocaleDateString("ar-EG")}
                             />
-                        </div>
+                        </Link>
                     ))}
                 </Section>
             </div>

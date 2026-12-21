@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Visa;
 
 use App\Http\Controllers\Controller;
+use App\Models\Bag;
+use App\Models\Entry;
+use App\Models\PaymentMethod;
 use App\Models\Visa;
 use App\Models\Sponsor;
+use App\Models\Treasury;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -119,5 +123,98 @@ class VisaController extends Controller
         $visa->delete();
 
         return redirect()->back()->with('success', 'تم حذف التأشيرة بنجاح.');
+    }
+
+    public function customers(Visa $visa)
+    {
+        $user = auth()->user();
+
+        abort_if($visa->company_id !== $user->company_id, 403);
+
+        $visa->load([
+            'sponsor',
+            'groups' => function ($query) {
+                $query->with([
+                    'customers' => function ($q) {
+                        $q->select('customers.*')
+                            ->withSum('entries as total_credit', 'credit')
+                            ->withSum('entries as total_debit', 'debit')
+                            ->selectSub(
+                                Entry::selectRaw('COALESCE(SUM(debit), 0) - COALESCE(SUM(credit), 0)')
+                                    ->whereColumn('entries.customer_id', 'customers.id'),
+                                'balance'
+                            )
+                            ->with('latestDelegate');
+                    },
+                ]);
+            },
+        ]);
+
+        // صف واحد لكل عميل (بدون تكرار) مع تجميع المجموعات المرتبطة بالتأشيرة
+        $customers = $visa->groups
+            ->flatMap(function ($group) {
+                return $group->customers->map(function ($customer) use ($group) {
+                    $customer->group_id     = $group->id;
+                    $customer->group_name   = $group->name;
+                    $customer->group_notes  = $group->notes;
+                    $customer->balance      = (float) ($customer->balance ?? 0);
+                    $customer->total_credit = (float) ($customer->total_credit ?? 0);
+                    $customer->total_debit  = (float) ($customer->total_debit ?? 0);
+
+                    return $customer;
+                });
+            })
+            ->groupBy('id')
+            ->map(function ($rows) {
+                $first = $rows->first();
+
+                $first->groups_list = $rows->map(fn($row) => [
+                    'id'    => $row->group_id,
+                    'name'  => $row->group_name,
+                    'notes' => $row->group_notes,
+                    'pivot' => $row->pivot,
+                ])->values();
+
+                $first->group_names = $rows->pluck('group_name')->unique()->implode('، ');
+
+                return $first;
+            })
+            ->values();
+
+        return Inertia::render('Visas/Show-customer', [
+            'visa'      => $visa,
+            'sponsor'   => $visa->sponsor,
+            'customers' => $customers,
+            'bags'      => Bag::where('company_id', $user->company_id)->get(['id', 'name']),
+            'user'      => $user->only([
+                'id',
+                'name',
+                'email',
+                'phone',
+                'role',
+                'is_active',
+                'engaz_email',
+                'engaz_password',
+                'created_at',
+            ]),
+        ]);
+    }
+
+    public function financialReport(Visa $visa)
+    {
+        abort_if($visa->company_id !== auth()->user()->company_id, 403);
+
+        $visa->load(['groups.customers' => function ($query) {
+            $query->withSum('dues as total_dues', 'amount')
+                ->withSum('entries as total_debit', 'debit')
+                ->withSum('entries as total_credit', 'credit');
+        }]);
+
+        return Inertia::render('Visas/FinancialReport', [
+            'visa'           => $visa->only(['id', 'name']),
+            'customers'      => $visa->groups->flatMap->customers->unique('id')->values(),
+            'treasuries'     => Treasury::all(['id', 'name']),
+            'paymentMethods' => PaymentMethod::all(['id', 'name']),
+        ]);
     }
 }

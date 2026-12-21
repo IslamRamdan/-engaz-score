@@ -1761,10 +1761,50 @@ export default function Show({
                                                 {/* إنجاز */}
                                                 <td className="p-4 text-center">
                                                     {enet ? (
-                                                        <StatusBadge
-                                                            label={enet.label}
-                                                            color={enet.color}
-                                                        />
+                                                        <div className="flex flex-col items-center gap-1">
+                                                            <StatusBadge
+                                                                label={
+                                                                    enet.label
+                                                                }
+                                                                color={
+                                                                    enet.color
+                                                                }
+                                                            />
+                                                            {c.pivot
+                                                                ?.enet_status ===
+                                                                "booked" &&
+                                                                c.pivot
+                                                                    ?.e_number && (
+                                                                    <button
+                                                                        onClick={() =>
+                                                                            handleCopyText(
+                                                                                c
+                                                                                    .pivot
+                                                                                    ?.e_number ??
+                                                                                    null,
+                                                                                `e_number_${c.id}`,
+                                                                            )
+                                                                        }
+                                                                        title="اضغط للنسخ"
+                                                                        dir="ltr"
+                                                                        className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-zinc-600 dark:text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition"
+                                                                    >
+                                                                        <span>
+                                                                            {
+                                                                                c
+                                                                                    .pivot
+                                                                                    .e_number
+                                                                            }
+                                                                        </span>
+                                                                        {copiedField ===
+                                                                        `e_number_${c.id}` ? (
+                                                                            <CheckSquare className="w-3 h-3 text-emerald-500" />
+                                                                        ) : (
+                                                                            <Copy className="w-3 h-3" />
+                                                                        )}
+                                                                    </button>
+                                                                )}
+                                                        </div>
                                                     ) : (
                                                         <span className="text-xs text-zinc-400">
                                                             —
@@ -1879,7 +1919,7 @@ export default function Show({
                                                                                     c
                                                                                         .pivot
                                                                                         ?.lab_status ||
-                                                                                    "booked",
+                                                                                    "",
                                                                                 enet_status:
                                                                                     c
                                                                                         .pivot
@@ -2266,7 +2306,7 @@ export default function Show({
                         {/* الحقول الإدخالية */}
                         <div className="space-y-5">
                             {/* قسم الكشف الطبي */}
-                            <div className="bg-zinc-50 dark:bg-zinc-850/50 p-4 rounded-xl border border-zinc-100 dark:border-zinc-800/60 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="bg-zinc-50 dark:bg-zinc-800/60 p-4 rounded-xl border border-zinc-100 dark:border-zinc-800/60 grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="flex flex-col gap-1.5">
                                     <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
                                         الكشف الطبي
@@ -2284,7 +2324,7 @@ export default function Show({
                                                           | "unfit"),
                                             )
                                         }
-                                        className="w-full text-sm border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
+                                        className="w-full text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
                                     >
                                         <option value="">
                                             في انتظار الحجز
@@ -2309,7 +2349,7 @@ export default function Show({
                                                 e.target.value,
                                             )
                                         }
-                                        className="w-full text-sm border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
+                                        className="w-full text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
                                     />
                                 </div>
                             </div>
@@ -2321,7 +2361,7 @@ export default function Show({
                                         المعامل
                                     </label>
                                     <select
-                                        value={data.lab_status || "booked"}
+                                        value={data.lab_status ?? ""}
                                         onChange={(e) =>
                                             setData(
                                                 "lab_status",
@@ -2330,6 +2370,7 @@ export default function Show({
                                         }
                                         className="w-full text-sm border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
                                     >
+                                        <option value="">-- غير محدد --</option>
                                         <option value="booked">
                                             في انتظار النتيجة
                                         </option>
