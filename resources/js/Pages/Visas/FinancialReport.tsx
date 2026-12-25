@@ -1,11 +1,14 @@
 import { useState } from "react";
 import { usePage, Link } from "@inertiajs/react";
 import AppLayout from "@/Layouts/AppLayout";
+import Swal from "sweetalert2";
+import { Download } from "lucide-react";
 
 type Customer = {
     id: number;
     name_ar?: string;
     name_en?: string;
+    phone?: string | null;
     total_dues?: number | string;
     total_debit?: number | string;
     total_credit?: number | string;
@@ -49,6 +52,7 @@ const STATUS = {
     },
 };
 type Status = keyof typeof STATUS;
+const FILTERS = ["all", ...Object.keys(STATUS)] as ("all" | Status)[];
 
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const fmt = (n: number) =>
@@ -57,6 +61,12 @@ const fmt = (n: number) =>
         maximumFractionDigits: 2,
     });
 const nameOf = (c: Customer) => c.name_ar || c.name_en || "عميل بدون اسم";
+const labelOf = (key: "all" | Status) =>
+    key === "all" ? "كل الحالات" : STATUS[key].label;
+const toneOf = (key: "all" | Status) =>
+    key === "all"
+        ? "bg-zinc-900 text-white ring-zinc-900 dark:bg-zinc-100 dark:text-zinc-900"
+        : STATUS[key].tone;
 
 // أمبول نسبة السداد
 function Ampoule({ percent, color }: { percent: number; color: string }) {
@@ -113,17 +123,52 @@ export default function FinancialReport({ visa, customers = [] }: Props) {
     const totalPaid = sum(rows.map((r) => r.paid));
     const totalRemaining = sum(rows.map((r) => Math.max(r.remaining, 0)));
     const paidCount = rows.filter((r) => r.status === "paid").length;
+
+    // البحث يطبق على الجدول وعلى التصدير
+    const searched = rows.filter((r) =>
+        `${r.c.name_ar ?? ""} ${r.c.name_en ?? ""} ${r.c.phone ?? ""}`
+            .toLowerCase()
+            .includes(search.trim().toLowerCase()),
+    );
+    const byStatus = (key: "all" | Status) =>
+        searched.filter((r) => key === "all" || r.status === key);
     const countOf = (key: "all" | Status) =>
         key === "all"
             ? rows.length
             : rows.filter((r) => r.status === key).length;
-    const visible = rows.filter(
-        (r) =>
-            (filter === "all" || r.status === filter) &&
-            `${r.c.name_ar ?? ""} ${r.c.name_en ?? ""}`
-                .toLowerCase()
-                .includes(search.trim().toLowerCase()),
-    );
+    const visible = byStatus(filter);
+
+    // التصدير بالكامل في الفرونت
+    const exportExcel = async (key: "all" | Status) => {
+        try {
+            const XLSX = await import("xlsx");
+            const data = byStatus(key).map((r) => ({
+                "اسم العميل": nameOf(r.c),
+                الهاتف: r.c.phone ?? "",
+                الاستحقاق: r.dues,
+                "صافي المدفوع": r.paid,
+                المتبقي: Math.max(r.remaining, 0),
+                "زيادة للعميل": Math.max(-r.remaining, 0),
+                "نسبة السداد": r.dues > 0 ? `${r.percent.toFixed(0)}%` : "—",
+                الحالة: STATUS[r.status].label,
+            }));
+            const sheet = XLSX.utils.json_to_sheet(data);
+            sheet["!cols"] = Object.keys(data[0]).map((h) => ({
+                wch: h === "اسم العميل" ? 32 : 18,
+            }));
+            const book = XLSX.utils.book_new();
+            book.Workbook = { Views: [{ RTL: true }] };
+            XLSX.utils.book_append_sheet(book, sheet, "التقرير المالي");
+            const fileName =
+                `التقرير المالي - ${visa.name} - ${labelOf(key)}`.replace(
+                    /[\\/:*?"<>|]/g,
+                    "-",
+                );
+            XLSX.writeFile(book, `${fileName}.xlsx`);
+        } catch {
+            Swal.fire({ icon: "error", title: "تعذر تصدير ملف Excel" });
+        }
+    };
 
     return (
         <AppLayout title={`التقرير المالي للتأشيرة: ${visa.name}`}>
@@ -196,35 +241,44 @@ export default function FinancialReport({ visa, customers = [] }: Props) {
                     ))}
                 </dl>
 
+                <section className={`${card} px-5 py-4`}>
+                    <h2 className="text-sm font-black">
+                        استخراج Excel حسب الحالة
+                    </h2>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                        {FILTERS.map((key) => (
+                            <button
+                                key={key}
+                                type="button"
+                                onClick={() => exportExcel(key)}
+                                disabled={!byStatus(key).length}
+                                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-40 ${toneOf(key)}`}
+                            >
+                                <Download className="h-3.5 w-3.5" />
+                                {labelOf(key)} ({byStatus(key).length})
+                            </button>
+                        ))}
+                    </div>
+                </section>
+
                 <div className={`${card} overflow-hidden`}>
                     <div className="flex flex-wrap gap-2 border-b border-zinc-200 p-4 dark:border-zinc-800">
                         <input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="بحث بالاسم..."
+                            placeholder="بحث بالاسم أو الهاتف..."
                             className={`${field} sm:!w-72`}
                         />
                         <div className="flex flex-wrap gap-2">
-                            {(
-                                ["all", ...Object.keys(STATUS)] as (
-                                    | "all"
-                                    | Status
-                                )[]
-                            ).map((key) => (
+                            {FILTERS.map((key) => (
                                 <button
                                     key={key}
                                     type="button"
                                     aria-pressed={filter === key}
                                     onClick={() => setFilter(key)}
-                                    className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition ${
-                                        key === "all"
-                                            ? "bg-zinc-900 text-white ring-zinc-900 dark:bg-zinc-100 dark:text-zinc-900"
-                                            : STATUS[key].tone
-                                    } ${filter === key ? "" : "opacity-60 hover:opacity-100"}`}
+                                    className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-bold ring-1 ring-inset transition ${toneOf(key)} ${filter === key ? "" : "opacity-60 hover:opacity-100"}`}
                                 >
-                                    {key === "all"
-                                        ? "كل الحالات"
-                                        : STATUS[key].label}
+                                    {labelOf(key)}
                                     <span className="rounded-full bg-white/70 px-2 tabular-nums text-zinc-900">
                                         {countOf(key)}
                                     </span>
@@ -238,6 +292,7 @@ export default function FinancialReport({ visa, customers = [] }: Props) {
                                 <tr>
                                     {[
                                         "اسم العميل",
+                                        "الهاتف",
                                         "الاستحقاق",
                                         "صافي المدفوع",
                                         "المتبقي",
@@ -269,6 +324,11 @@ export default function FinancialReport({ visa, customers = [] }: Props) {
                                             >
                                                 {nameOf(r.c)}
                                             </Link>
+                                        </td>
+                                        <td className="px-4 py-3 tabular-nums">
+                                            <span dir="ltr">
+                                                {r.c.phone ?? "—"}
+                                            </span>
                                         </td>
                                         <td className="px-4 py-3 tabular-nums">
                                             {fmt(r.dues)}
@@ -304,7 +364,7 @@ export default function FinancialReport({ visa, customers = [] }: Props) {
                                 {!visible.length && (
                                     <tr>
                                         <td
-                                            colSpan={6}
+                                            colSpan={7}
                                             className="p-10 text-center text-zinc-400"
                                         >
                                             لا يوجد عملاء
