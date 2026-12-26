@@ -137,6 +137,18 @@ class VisaController extends Controller
                 $query->with([
                     'customers' => function ($q) {
                         $q->select('customers.*')
+                            ->withPivot(
+                                'medical_status',
+                                'medical_token',
+                                'lab_status',
+                                'enet_status',
+                                'e_number',
+                                'hospital_address',
+                                'has_criminal_record',
+                                'has_declaration',
+                                'has_qualification',
+                                'has_license',
+                            )
                             ->withSum('entries as total_credit', 'credit')
                             ->withSum('entries as total_debit', 'debit')
                             ->selectSub(
@@ -150,34 +162,38 @@ class VisaController extends Controller
             },
         ]);
 
-        // صف واحد لكل عميل (بدون تكرار) مع تجميع المجموعات المرتبطة بالتأشيرة
-        $customers = $visa->groups
-            ->flatMap(function ($group) {
-                return $group->customers->map(function ($customer) use ($group) {
-                    $customer->group_id     = $group->id;
-                    $customer->group_name   = $group->name;
-                    $customer->group_notes  = $group->notes;
-                    $customer->balance      = (float) ($customer->balance ?? 0);
-                    $customer->total_credit = (float) ($customer->total_credit ?? 0);
-                    $customer->total_debit  = (float) ($customer->total_debit ?? 0);
+        $flatCustomers = $visa->groups->flatMap(function ($group) {
+            return $group->customers->map(function ($customer) use ($group) {
+                $row = clone $customer;
 
-                    return $customer;
-                });
-            })
-            ->groupBy('id')
-            ->map(function ($rows) {
-                $first = $rows->first();
+                $row->group_id     = $group->id;
+                $row->group_name   = $group->name;
+                $row->group_notes  = $group->notes;
+                $row->balance      = (float) ($customer->balance ?? 0);
+                $row->total_credit = (float) ($customer->total_credit ?? 0);
+                $row->total_debit  = (float) ($customer->total_debit ?? 0);
 
-                $first->groups_list = $rows->map(fn($row) => [
-                    'id'    => $row->group_id,
-                    'name'  => $row->group_name,
-                    'notes' => $row->group_notes,
-                    'pivot' => $row->pivot,
+                return $row;
+            });
+        });
+
+        // تجميع المجموعات لكل عميل مع الإبقاء على التكرار كصفوف مستقلة
+        $groupsByCustomer = $flatCustomers->groupBy('id');
+
+        $customers = $flatCustomers
+            ->map(function ($row) use ($groupsByCustomer) {
+                $rows = $groupsByCustomer->get($row->id, collect());
+
+                $row->groups_list = $rows->map(fn($item) => [
+                    'id'    => $item->group_id,
+                    'name'  => $item->group_name,
+                    'notes' => $item->group_notes,
+                    'pivot' => $item->pivot,
                 ])->values();
 
-                $first->group_names = $rows->pluck('group_name')->unique()->implode('، ');
+                $row->group_names = $rows->pluck('group_name')->unique()->implode('، ');
 
-                return $first;
+                return $row;
             })
             ->values();
 

@@ -1,8 +1,21 @@
 import { useState } from "react";
 import AppLayout from "@/Layouts/AppLayout";
-import { Head, Link } from "@inertiajs/react";
+import { Head, Link, useForm } from "@inertiajs/react";
 import Swal from "sweetalert2";
 import { BarChart3 } from "lucide-react";
+
+type StatusPivot = {
+    medical_status: string | null;
+    medical_token?: string | null;
+    lab_status: string | null;
+    enet_status: string | null;
+    e_number: string | null;
+    hospital_address?: string | null;
+    has_criminal_record?: boolean | number;
+    has_declaration?: boolean | number;
+    has_qualification?: boolean | number;
+    has_license?: boolean | number;
+};
 
 type Customer = {
     id: number;
@@ -14,12 +27,7 @@ type Customer = {
     passport_number: string | null;
     passport_expiry_date: string | null;
     balance?: number | string | null;
-    pivot?: {
-        medical_status: string | null;
-        lab_status: string | null;
-        enet_status: string | null;
-        e_number: string | null;
-    };
+    pivot?: StatusPivot;
 };
 
 type Props = {
@@ -82,10 +90,265 @@ const btn =
 const checkbox =
     "h-4 w-4 rounded border-zinc-300 dark:border-zinc-600 dark:bg-zinc-900 text-blue-600 focus:ring-blue-500 cursor-pointer";
 
+// ===== مودال الحالة =====
+type StatusModalProps = {
+    customer: { id: number; pivot?: StatusPivot };
+    groupId: number;
+    onClose: () => void;
+};
+
+function CustomerStatusModal({ customer, groupId, onClose }: StatusModalProps) {
+    const pivot = customer.pivot;
+    const { data, setData, put, processing } = useForm<{
+        medical_status: "booked" | "fit" | "unfit" | null;
+        medical_token: string | null;
+        lab_status: string | null;
+        enet_status: string | null;
+        e_number: string | null;
+        hospital_address: string | null;
+        has_criminal_record: boolean;
+        has_declaration: boolean;
+        has_qualification: boolean;
+        has_license: boolean;
+    }>({
+        medical_status: (pivot?.medical_status ?? null) as
+            | "booked"
+            | "fit"
+            | "unfit"
+            | null,
+        medical_token: pivot?.medical_token || "",
+        lab_status: pivot?.lab_status || "",
+        enet_status: pivot?.enet_status || "not_booked",
+        e_number: pivot?.e_number || "",
+        hospital_address: pivot?.hospital_address || "",
+        has_criminal_record: Boolean(pivot?.has_criminal_record),
+        has_declaration: Boolean(pivot?.has_declaration),
+        has_qualification: Boolean(pivot?.has_qualification),
+        has_license: Boolean(pivot?.has_license),
+    });
+
+    return (
+        <div
+            dir="rtl"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 backdrop-blur-sm transition-opacity"
+        >
+            <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl p-6 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto transform transition-all">
+                {/* الهيدر */}
+                <div className="flex items-center justify-between mb-6 pb-3 border-b border-zinc-100 dark:border-zinc-800">
+                    <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
+                        <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse"></span>
+                        تحديث بيانات العميل الطبية
+                    </h2>
+                    <button
+                        onClick={() => onClose()}
+                        className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 p-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                {/* الحقول الإدخالية */}
+                <div className="space-y-5">
+                    {/* قسم الكشف الطبي */}
+                    <div className="bg-zinc-50 dark:bg-zinc-800/60 p-4 rounded-xl border border-zinc-100 dark:border-zinc-800/60 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                الكشف الطبي
+                            </label>
+                            <select
+                                value={data.medical_status ?? ""}
+                                onChange={(e) =>
+                                    setData(
+                                        "medical_status",
+                                        e.target.value === ""
+                                            ? null
+                                            : (e.target.value as
+                                                  | "booked"
+                                                  | "fit"
+                                                  | "unfit"),
+                                    )
+                                }
+                                className="w-full text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
+                            >
+                                <option value="">في انتظار الحجز</option>
+                                <option value="booked">تم الحجز</option>
+                                <option value="fit">لائق طبياً</option>
+                                <option value="unfit">غير لائق</option>
+                            </select>
+                        </div>
+
+                        {data.medical_status === "booked" && (
+                            <div className="flex flex-col gap-1.5">
+                                <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                    رقم التوكن
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder="أدخل رقم التوكن"
+                                    value={data.medical_token || ""}
+                                    onChange={(e) =>
+                                        setData("medical_token", e.target.value)
+                                    }
+                                    className="w-full text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
+                                />
+                            </div>
+                        )}
+                    </div>
+
+                    {/* قسم المعامل والنت */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                المعامل
+                            </label>
+                            <select
+                                value={data.lab_status ?? ""}
+                                onChange={(e) =>
+                                    setData("lab_status", e.target.value)
+                                }
+                                className="w-full text-sm border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
+                            >
+                                <option value="">-- غير محدد --</option>
+                                <option value="booked">
+                                    في انتظار النتيجة
+                                </option>
+                                <option value="negative">سلبي</option>
+                                <option value="positive">إيجابي</option>
+                            </select>
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                إنجاز (النت)
+                            </label>
+                            <select
+                                value={data.enet_status || "not_booked"}
+                                onChange={(e) =>
+                                    setData("enet_status", e.target.value)
+                                }
+                                className="w-full text-sm border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
+                            >
+                                <option value="not_booked">غير محجوز</option>
+                                <option value="booked">تم الحجز</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    {/* حقل E Number */}
+                    {data.enet_status === "booked" && (
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                E Number
+                            </label>
+                            <input
+                                type="text"
+                                placeholder="E-00000000"
+                                value={data.e_number || ""}
+                                onChange={(e) =>
+                                    setData("e_number", e.target.value)
+                                }
+                                className="w-full text-sm font-mono border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200 text-left"
+                                dir="ltr"
+                            />
+                        </div>
+                    )}
+
+                    {/* حقل عنوان المستشفى الجديد */}
+                    {data.medical_status === "booked" && (
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                عنوان المستشفى
+                            </label>
+                            <textarea
+                                placeholder="أدخل عنوان المستشفى"
+                                rows={3} // عدد الأسطر الافتراضية
+                                value={data.hospital_address || ""}
+                                onChange={(e) =>
+                                    setData("hospital_address", e.target.value)
+                                }
+                                className="w-full text-sm border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200 resize-none"
+                            />
+                        </div>
+                    )}
+
+                    {/* المستندات المستلمة */}
+                    <div className="space-y-2">
+                        <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                            المستندات المستلمة
+                        </p>
+                        <div className="grid grid-cols-2 gap-3">
+                            {(
+                                [
+                                    ["has_criminal_record", "فيش"],
+                                    ["has_declaration", "إقرار"],
+                                    ["has_qualification", "مؤهل"],
+                                    ["has_license", "رخصة"],
+                                ] as const
+                            ).map(([key, label]) => (
+                                <label
+                                    key={key}
+                                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-sm font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700 transition"
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={data[key]}
+                                        onChange={(e) =>
+                                            setData(key, e.target.checked)
+                                        }
+                                        className="w-4 h-4 rounded border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 text-emerald-600 accent-emerald-600 focus:ring-emerald-500"
+                                    />
+                                    <span>{label}</span>
+                                </label>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+
+                {/* أزرار التحكم */}
+                <div className="flex justify-end gap-3 mt-8 pt-4 border-t border-zinc-100 dark:border-zinc-800">
+                    <button
+                        onClick={() => onClose()}
+                        className="px-4 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl transition-all"
+                    >
+                        إلغاء
+                    </button>
+
+                    <button
+                        disabled={processing}
+                        onClick={() => {
+                            put(
+                                route("groups.customers.status.update", [
+                                    groupId,
+                                    customer.id,
+                                ]),
+                                {
+                                    preserveScroll: true,
+                                    onSuccess: () => onClose(),
+                                },
+                            );
+                        }}
+                        className="px-5 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-sm shadow-emerald-500/10 transition-all flex items-center gap-1.5"
+                    >
+                        {processing ? (
+                            <>
+                                <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
+                                جاري الحفظ...
+                            </>
+                        ) : (
+                            "حفظ التعديلات"
+                        )}
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 export default function Customers({ visa, sponsor, customers }: Props) {
     const [selected, setSelected] = useState<string[]>([]);
     const [groupFilter, setGroupFilter] = useState("");
     const [search, setSearch] = useState("");
+    const [statusModal, setStatusModal] = useState<Customer | null>(null);
 
     const groups = Array.from(
         new Map(customers.map((c) => [c.group_id, c.group_name])),
@@ -285,6 +548,7 @@ export default function Customers({ visa, sponsor, customers }: Props) {
                                     "الكشف الطبي",
                                     "المعامل",
                                     "إنجاز",
+                                    "الملفات",
                                     "الرصيد",
                                     "العمليات",
                                 ].map((h) => (
@@ -414,6 +678,49 @@ export default function Customers({ visa, sponsor, customers }: Props) {
                                                 </span>
                                             </p>
                                         </td>
+                                        <td className="px-4 py-3">
+                                            <div className="flex flex-wrap gap-0.5">
+                                                {(
+                                                    [
+                                                        [
+                                                            "has_criminal_record",
+                                                            "فيش",
+                                                        ],
+                                                        [
+                                                            "has_declaration",
+                                                            "إقرار",
+                                                        ],
+                                                        [
+                                                            "has_qualification",
+                                                            "مؤهل",
+                                                        ],
+                                                        ["has_license", "رخصة"],
+                                                    ] as const
+                                                )
+                                                    .filter(
+                                                        ([key]) =>
+                                                            !!c.pivot?.[key],
+                                                    )
+                                                    .map(([key, label]) => (
+                                                        <span
+                                                            key={key}
+                                                            className={`rounded-md px-1.5 text-[9px] leading-4 font-bold ring-1 ring-inset ${tones.green}`}
+                                                        >
+                                                            {label}
+                                                        </span>
+                                                    ))}
+                                                {!c.pivot
+                                                    ?.has_criminal_record &&
+                                                    !c.pivot?.has_declaration &&
+                                                    !c.pivot
+                                                        ?.has_qualification &&
+                                                    !c.pivot?.has_license && (
+                                                        <span className="text-xs text-zinc-400">
+                                                            —
+                                                        </span>
+                                                    )}
+                                            </div>
+                                        </td>
                                         <td
                                             className={`px-4 py-3 font-mono font-bold ${balance < 0 ? "text-red-600 dark:text-red-400" : balance > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-zinc-400"}`}
                                         >
@@ -428,6 +735,14 @@ export default function Customers({ visa, sponsor, customers }: Props) {
                                                   : ""}
                                         </td>
                                         <td className="px-4 py-3">
+                                            <button
+                                                onClick={() =>
+                                                    setStatusModal(c)
+                                                }
+                                                className="inline-block rounded-lg px-3 py-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950"
+                                            >
+                                                عرض الحالة
+                                            </button>
                                             <Link
                                                 href={route(
                                                     "customers.edit",
@@ -444,7 +759,7 @@ export default function Customers({ visa, sponsor, customers }: Props) {
                             {!visible.length && (
                                 <tr>
                                     <td
-                                        colSpan={10}
+                                        colSpan={11}
                                         className="p-10 text-center text-zinc-400"
                                     >
                                         لا يوجد عملاء
@@ -455,6 +770,15 @@ export default function Customers({ visa, sponsor, customers }: Props) {
                     </table>
                 </div>
             </div>
+
+            {statusModal && (
+                <CustomerStatusModal
+                    key={rowKey(statusModal)}
+                    customer={statusModal}
+                    groupId={statusModal.group_id}
+                    onClose={() => setStatusModal(null)}
+                />
+            )}
         </AppLayout>
     );
 }
