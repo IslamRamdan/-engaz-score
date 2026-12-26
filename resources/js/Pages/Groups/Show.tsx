@@ -47,6 +47,10 @@ export interface CustomerGroupPivot {
     enet_status: "booked" | "not_booked" | null;
     e_number: string | null;
     hospital_address: string | null;
+    has_criminal_record: boolean;
+    has_declaration: boolean;
+    has_qualification: boolean;
+    has_license: boolean;
     created_at?: string;
     updated_at?: string;
 }
@@ -184,6 +188,10 @@ export default function Show({
         enet_status: "booked" | "not_booked" | string | null;
         e_number: string | null;
         hospital_address: string | null;
+        has_criminal_record: boolean;
+        has_declaration: boolean;
+        has_qualification: boolean;
+        has_license: boolean;
     }>({
         medical_status: null,
         medical_token: "",
@@ -191,6 +199,10 @@ export default function Show({
         enet_status: "",
         e_number: "",
         hospital_address: "",
+        has_criminal_record: false,
+        has_declaration: false,
+        has_qualification: false,
+        has_license: false,
     });
 
     const isAllSelected =
@@ -1497,6 +1509,9 @@ export default function Show({
                                         />
                                     </th>
                                     <th className="p-4 text-center">
+                                        الأوراق المستلمة
+                                    </th>
+                                    <th className="p-4 text-center">
                                         <SortableHeader
                                             field="balance"
                                             label="الرصيد"
@@ -1812,6 +1827,64 @@ export default function Show({
                                                     )}
                                                 </td>
 
+                                                {/* الأوراق المستلمة */}
+                                                <td className="p-4 text-center">
+                                                    {(() => {
+                                                        const received = (
+                                                            [
+                                                                [
+                                                                    "has_criminal_record",
+                                                                    "فيش",
+                                                                ],
+                                                                [
+                                                                    "has_declaration",
+                                                                    "إقرار",
+                                                                ],
+                                                                [
+                                                                    "has_qualification",
+                                                                    "مؤهل",
+                                                                ],
+                                                                [
+                                                                    "has_license",
+                                                                    "رخصة",
+                                                                ],
+                                                            ] as const
+                                                        ).filter(
+                                                            ([key]) =>
+                                                                !!c.pivot?.[
+                                                                    key
+                                                                ],
+                                                        );
+
+                                                        return received.length >
+                                                            0 ? (
+                                                            <div className="flex flex-wrap justify-center gap-0.5">
+                                                                {received.map(
+                                                                    ([
+                                                                        key,
+                                                                        label,
+                                                                    ]) => (
+                                                                        <span
+                                                                            key={
+                                                                                key
+                                                                            }
+                                                                            className={`inline-flex items-center px-1.5 rounded-md text-[9px] leading-4 font-bold border whitespace-nowrap ${statusColorClasses.emerald}`}
+                                                                        >
+                                                                            {
+                                                                                label
+                                                                            }
+                                                                        </span>
+                                                                    ),
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <span className="text-xs text-zinc-400">
+                                                                —
+                                                            </span>
+                                                        );
+                                                    })()}
+                                                </td>
+
                                                 {/* الرصيد */}
                                                 <td className="p-4 text-center whitespace-nowrap">
                                                     {(() => {
@@ -1935,6 +2008,30 @@ export default function Show({
                                                                                         .pivot
                                                                                         ?.hospital_address ||
                                                                                     "",
+                                                                                has_criminal_record:
+                                                                                    Boolean(
+                                                                                        c
+                                                                                            .pivot
+                                                                                            ?.has_criminal_record,
+                                                                                    ),
+                                                                                has_declaration:
+                                                                                    Boolean(
+                                                                                        c
+                                                                                            .pivot
+                                                                                            ?.has_declaration,
+                                                                                    ),
+                                                                                has_qualification:
+                                                                                    Boolean(
+                                                                                        c
+                                                                                            .pivot
+                                                                                            ?.has_qualification,
+                                                                                    ),
+                                                                                has_license:
+                                                                                    Boolean(
+                                                                                        c
+                                                                                            .pivot
+                                                                                            ?.has_license,
+                                                                                    ),
                                                                             },
                                                                         );
 
@@ -1973,10 +2070,13 @@ export default function Show({
 
                                                                 {/* الحسابات */}
                                                                 <Link
-                                                                    href={"/"}
-                                                                    className="flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-lg text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+                                                                    href={route(
+                                                                        "customers.statement",
+                                                                        c.id,
+                                                                    )}
+                                                                    className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
                                                                 >
-                                                                    <Wallet className="w-4 h-4 text-zinc-400" />
+                                                                    <Wallet className="h-4 w-4 text-zinc-400" />
                                                                     الحسابات
                                                                 </Link>
 
@@ -2216,7 +2316,7 @@ export default function Show({
                                 ) : (
                                     <tr>
                                         <td
-                                            colSpan={10}
+                                            colSpan={11}
                                             className="p-12 text-center text-zinc-400 dark:text-zinc-500"
                                         >
                                             <div className="flex flex-col items-center justify-center gap-2">
@@ -2288,7 +2388,7 @@ export default function Show({
             )}
             {statusModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 backdrop-blur-sm transition-opacity">
-                    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl p-6 w-full max-w-lg mx-4 transform transition-all">
+                    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl p-6 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto transform transition-all">
                         {/* الهيدر */}
                         <div className="flex items-center justify-between mb-6 pb-3 border-b border-zinc-100 dark:border-zinc-800">
                             <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
@@ -2335,23 +2435,25 @@ export default function Show({
                                     </select>
                                 </div>
 
-                                <div className="flex flex-col gap-1.5">
-                                    <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                                        رقم التوكن
-                                    </label>
-                                    <input
-                                        type="text"
-                                        placeholder="أدخل رقم التوكن"
-                                        value={data.medical_token || ""}
-                                        onChange={(e) =>
-                                            setData(
-                                                "medical_token",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className="w-full text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
-                                    />
-                                </div>
+                                {data.medical_status === "booked" && (
+                                    <div className="flex flex-col gap-1.5">
+                                        <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                            رقم التوكن
+                                        </label>
+                                        <input
+                                            type="text"
+                                            placeholder="أدخل رقم التوكن"
+                                            value={data.medical_token || ""}
+                                            onChange={(e) =>
+                                                setData(
+                                                    "medical_token",
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="w-full text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
+                                        />
+                                    </div>
+                                )}
                             </div>
 
                             {/* قسم المعامل والنت */}
@@ -2402,39 +2504,78 @@ export default function Show({
                             </div>
 
                             {/* حقل E Number */}
-                            <div className="flex flex-col gap-1.5">
-                                <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                                    E Number
-                                </label>
-                                <input
-                                    type="text"
-                                    placeholder="E-00000000"
-                                    value={data.e_number || ""}
-                                    onChange={(e) =>
-                                        setData("e_number", e.target.value)
-                                    }
-                                    className="w-full text-sm font-mono border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200 text-left"
-                                    dir="ltr"
-                                />
-                            </div>
+                            {data.enet_status === "booked" && (
+                                <div className="flex flex-col gap-1.5">
+                                    <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                        E Number
+                                    </label>
+                                    <input
+                                        type="text"
+                                        placeholder="E-00000000"
+                                        value={data.e_number || ""}
+                                        onChange={(e) =>
+                                            setData("e_number", e.target.value)
+                                        }
+                                        className="w-full text-sm font-mono border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200 text-left"
+                                        dir="ltr"
+                                    />
+                                </div>
+                            )}
 
                             {/* حقل عنوان المستشفى الجديد */}
-                            <div className="flex flex-col gap-1.5">
-                                <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                                    عنوان المستشفى
-                                </label>
-                                <textarea
-                                    placeholder="أدخل عنوان المستشفى"
-                                    rows={3} // عدد الأسطر الافتراضية
-                                    value={data.hospital_address || ""}
-                                    onChange={(e) =>
-                                        setData(
-                                            "hospital_address",
-                                            e.target.value,
-                                        )
-                                    }
-                                    className="w-full text-sm border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200 resize-none"
-                                />
+                            {data.medical_status === "booked" && (
+                                <div className="flex flex-col gap-1.5">
+                                    <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                        عنوان المستشفى
+                                    </label>
+                                    <textarea
+                                        placeholder="أدخل عنوان المستشفى"
+                                        rows={3} // عدد الأسطر الافتراضية
+                                        value={data.hospital_address || ""}
+                                        onChange={(e) =>
+                                            setData(
+                                                "hospital_address",
+                                                e.target.value,
+                                            )
+                                        }
+                                        className="w-full text-sm border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200 resize-none"
+                                    />
+                                </div>
+                            )}
+
+                            {/* المستندات المستلمة */}
+                            <div className="space-y-2">
+                                <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                    المستندات المستلمة
+                                </p>
+                                <div className="grid grid-cols-2 gap-3">
+                                    {(
+                                        [
+                                            ["has_criminal_record", "فيش"],
+                                            ["has_declaration", "إقرار"],
+                                            ["has_qualification", "مؤهل"],
+                                            ["has_license", "رخصة"],
+                                        ] as const
+                                    ).map(([key, label]) => (
+                                        <label
+                                            key={key}
+                                            className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-sm font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700 transition"
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={data[key]}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        key,
+                                                        e.target.checked,
+                                                    )
+                                                }
+                                                className="w-4 h-4 rounded border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 text-emerald-600 accent-emerald-600 focus:ring-emerald-500"
+                                            />
+                                            <span>{label}</span>
+                                        </label>
+                                    ))}
+                                </div>
                             </div>
                         </div>
 

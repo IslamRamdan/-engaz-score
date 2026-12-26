@@ -691,6 +691,7 @@ PROMPT;
         $companyId = auth()->user()->company_id;
 
         $cleanSearch = preg_replace('/\s+/', '', $search);
+        $isNumericId = ctype_digit($search);
 
         // كلمات البحث بعد التطبيع (كل كلمة لازم تكون موجودة في الاسم بأي ترتيب)
         $normalized = $this->normalizeArabic($search);
@@ -712,7 +713,16 @@ PROMPT;
                 'whatsapp',
                 'mrz',
             ])
-            ->where(function ($q) use ($search, $cleanSearch, $tokens, $nameSql) {
+            ->with([
+                'groups' => function ($q) {
+                    $q->select('groups.id', 'groups.name');
+                },
+            ])
+            ->where(function ($q) use ($search, $cleanSearch, $tokens, $nameSql, $isNumericId) {
+                if ($isNumericId) {
+                    $q->orWhere('id', (int) $search);
+                }
+
                 if ($tokens) {
                     $q->where(function ($names) use ($tokens, $nameSql) {
                         foreach ($tokens as $token) {
@@ -731,15 +741,28 @@ PROMPT;
                         ["%{$cleanSearch}%"]
                     );
             })
+            ->when($isNumericId, function ($q) use ($search) {
+                $q->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [(int) $search]);
+            })
             ->latest()
             ->limit(30)
             ->get();
 
+        // تشخيص مؤقت لمشكلة عدم ظهور العميل #13 — احذفه بعد التأكد من السبب
+        $debug13 = Customer::withoutGlobalScopes()
+            ->select('id', 'company_id', 'name_ar', 'deleted_at')
+            ->find(13);
+
         return response()->json([
+            'debug_company_id' => $companyId,
+            'debug_customer_13' => $debug13,
             'data' => $customers,
             'total' => $customers->count(),
         ]);
     }
+
+
+
 
     /** الحروف اللي بتتوحّد (القيمة الفاضية = الحرف بيتشال) */
     private function arabicMap(): array

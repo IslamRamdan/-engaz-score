@@ -148,9 +148,21 @@ class Customer extends Model
     {
         return $this->belongsToMany(Group::class, 'customer_group')
             ->using(CustomerGroup::class) // هنا نربط الموديل الوسيط
-            ->withPivot(['medical_status', 'medical_token', 'lab_status', 'enet_status', 'e_number', 'hospital_address']) // إضافة الحقول الجديدة
+            ->withPivot([
+                'medical_status',
+                'medical_token',
+                'lab_status',
+                'enet_status',
+                'e_number',
+                'hospital_address',
+                'has_criminal_record',
+                'has_declaration',
+                'has_qualification',
+                'has_license',
+            ])
             ->withTimestamps();
     }
+
     /**
      * جلب جميع الحقائب التي ينتمي إليها هذا العميل
      */

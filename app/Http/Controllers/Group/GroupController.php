@@ -232,28 +232,40 @@ class GroupController extends Controller
 
         return back()->with('success', 'تم إزالة العملاء من المجموعة بنجاح');
     }
-
     public function updateCustomerStatus(
         Request $request,
         Group $group,
         Customer $customer
     ) {
         $validated = $request->validate([
-            'medical_status' => ['nullable', 'in:booked,fit,unfit'],
-            'medical_token'  => ['nullable', 'string', 'max:255'],
-            'lab_status'     => ['nullable', 'in:booked,positive,negative'],
-            'enet_status'    => ['nullable', 'in:booked,not_booked'],
-            'e_number'       => ['nullable', 'string', 'max:255'],
-            'hospital_address' => ['nullable', 'string'],
+            'medical_status'      => ['nullable', 'in:booked,fit,unfit'],
+            'medical_token'       => ['nullable', 'string', 'max:255'],
+            'lab_status'          => ['nullable', 'in:booked,positive,negative'],
+            'enet_status'         => ['nullable', 'in:booked,not_booked'],
+            'e_number'            => ['nullable', 'string', 'max:255'],
+            'hospital_address'    => ['nullable', 'string'],
+            'has_criminal_record' => ['nullable', 'boolean'],
+            'has_declaration'     => ['nullable', 'boolean'],
+            'has_qualification'   => ['nullable', 'boolean'],
+            'has_license'         => ['nullable', 'boolean'],
         ]);
+
+        $pivotData = $validated;
+
+        foreach (['has_criminal_record', 'has_declaration', 'has_qualification', 'has_license'] as $docField) {
+            if ($request->has($docField)) {
+                $pivotData[$docField] = $request->boolean($docField);
+            }
+        }
 
         $group->customers()->updateExistingPivot(
             $customer->id,
-            $validated
+            $pivotData
         );
 
         return back()->with('success', 'تم تحديث البيانات بنجاح');
     }
+
 
     public function downloadData(Request $request)
     {

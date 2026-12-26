@@ -20,7 +20,27 @@ import {
     Landmark,
     Building2,
     Wallet,
+    Archive,
 } from "lucide-react";
+
+interface CustomerGroupPivot {
+    medical_status?: string | null;
+    medical_token?: string | null;
+    lab_status?: string | null;
+    enet_status?: string | null;
+    e_number?: string | null;
+    hospital_address?: string | null;
+    has_criminal_record?: boolean;
+    has_declaration?: boolean;
+    has_qualification?: boolean;
+    has_license?: boolean;
+}
+
+interface CustomerGroup {
+    id: number;
+    name: string;
+    pivot?: CustomerGroupPivot;
+}
 
 interface Customer {
     id: number;
@@ -31,6 +51,7 @@ interface Customer {
     national_id: string | null;
     phone: string | null;
     whatsapp: string | null;
+    groups?: CustomerGroup[];
 }
 
 interface SearchApiResponse {
@@ -66,7 +87,6 @@ export default function Search() {
         e: React.MouseEvent<HTMLButtonElement>,
         customer: Customer,
     ) => {
-        // الكارت كله Link، فلازم نمنع الانتقال لما نضغط على الزرار
         e.preventDefault();
         e.stopPropagation();
 
@@ -142,16 +162,10 @@ export default function Search() {
             const currentRequestId = ++requestIdRef.current;
             const url = route("customers.search.results");
 
-            // eslint-disable-next-line no-console
-            console.log("[Search] calling:", url, "with search =", term);
-
             axios
                 .get<SearchApiResponse>(url, { params: { search: term } })
                 .then((res) => {
                     if (currentRequestId !== requestIdRef.current) return;
-
-                    // eslint-disable-next-line no-console
-                    console.log("[Search] response:", res.data);
 
                     setResults(res.data?.data ?? []);
                     setTotal(res.data?.total ?? 0);
@@ -160,13 +174,6 @@ export default function Search() {
                 })
                 .catch((err) => {
                     if (currentRequestId !== requestIdRef.current) return;
-
-                    // eslint-disable-next-line no-console
-                    console.error(
-                        "[Search] error status:",
-                        err.response?.status,
-                    );
-                    console.error("[Search] error data:", err.response?.data);
 
                     setErrorMsg(
                         `حصل خطأ (${err.response?.status ?? "network"}) - افتح الكونسول للتفاصيل`,
@@ -207,8 +214,8 @@ export default function Search() {
                             البحث عن العملاء
                         </h1>
                         <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                            ابحث بالاسم (عربي / إنجليزي)، رقم الجواز، أو الرقم
-                            القومي
+                            ابحث بالاسم (عربي / إنجليزي)، رقم الجواز، الرقم
+                            القومي، أو رقم العميل
                         </p>
                     </div>
 
@@ -224,7 +231,7 @@ export default function Search() {
                                 type="text"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
-                                placeholder="اكتب الاسم أو رقم الجواز أو الرقم القومي..."
+                                placeholder="اكتب الاسم أو رقم الجواز أو الرقم القومي أو ID..."
                                 className="w-full rounded-lg border border-zinc-300 bg-zinc-50 py-2.5 pr-10 pl-10 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:focus:border-emerald-500 dark:focus:bg-zinc-800"
                                 autoFocus
                             />
@@ -273,13 +280,18 @@ export default function Search() {
                     ) : (
                         <div className="space-y-3">
                             {results.map((customer) => (
-                                <Link
+                                <div
                                     key={customer.id}
-                                    href={route("customers.show", customer.id)}
-                                    className="flex items-center gap-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-emerald-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-emerald-700"
+                                    className="flex flex-wrap items-center gap-4 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-emerald-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-emerald-700 lg:flex-nowrap"
                                 >
                                     {/* الصورة الشخصية */}
-                                    <div className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-full border border-zinc-200 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800">
+                                    <Link
+                                        href={route(
+                                            "customers.show",
+                                            customer.id,
+                                        )}
+                                        className="h-14 w-14 flex-shrink-0 overflow-hidden rounded-full border border-zinc-200 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800"
+                                    >
                                         {customer.personal_image ? (
                                             <img
                                                 src={`/storage/${customer.personal_image}`}
@@ -291,28 +303,64 @@ export default function Search() {
                                                 <UserCircle2 className="h-8 w-8 text-zinc-300 dark:text-zinc-600" />
                                             </div>
                                         )}
-                                    </div>
+                                    </Link>
 
-                                    {/* الاسم */}
-                                    <div className="w-48 flex-shrink-0">
-                                        <Link
-                                            href={route(
-                                                "customers.show",
-                                                customer.id,
-                                            )}
-                                            className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors block"
-                                        >
-                                            {customer.name_ar}
-                                        </Link>
+                                    {/* الاسم + ID + المجموعات */}
+                                    <div className="min-w-[190px] flex-1">
+                                        <div className="flex items-center gap-2">
+                                            <Link
+                                                href={route(
+                                                    "customers.show",
+                                                    customer.id,
+                                                )}
+                                                className="text-sm font-semibold text-zinc-900 transition-colors hover:text-blue-600 dark:text-zinc-100 dark:hover:text-blue-400"
+                                            >
+                                                {customer.name_ar}
+                                            </Link>
+                                            <span
+                                                title="رقم العميل"
+                                                className="rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300"
+                                            >
+                                                #{customer.id}
+                                            </span>
+                                        </div>
+
                                         {customer.name_en && (
                                             <p className="text-xs text-zinc-400">
                                                 {customer.name_en}
                                             </p>
                                         )}
+
+                                        {/* المجموعات المرتبطة */}
+                                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                            {customer.groups &&
+                                            customer.groups.length > 0 ? (
+                                                customer.groups.map((group) => (
+                                                    <Link
+                                                        key={group.id}
+                                                        href={route(
+                                                            "groups.show",
+                                                            group.id,
+                                                        )}
+                                                        onClick={(e) =>
+                                                            e.stopPropagation()
+                                                        }
+                                                        className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+                                                    >
+                                                        <Archive className="h-3 w-3" />
+                                                        {group.name}
+                                                    </Link>
+                                                ))
+                                            ) : (
+                                                <span className="text-[11px] text-zinc-400">
+                                                    غير مرتبط بمجموعة
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
 
                                     {/* رقم الجواز */}
-                                    <div className="hidden w-40 flex-shrink-0 sm:block">
+                                    <div className="hidden w-36 flex-shrink-0 sm:block">
                                         <div className="flex items-center gap-1.5 text-sm text-zinc-600 dark:text-zinc-300">
                                             <BookUser className="h-3.5 w-3.5 text-zinc-400" />
                                             {customer.passport_number ?? "—"}
@@ -323,7 +371,7 @@ export default function Search() {
                                     </div>
 
                                     {/* الرقم القومي */}
-                                    <div className="hidden w-40 flex-shrink-0 md:block">
+                                    <div className="hidden w-36 flex-shrink-0 md:block">
                                         <div className="flex items-center gap-1.5 text-sm text-zinc-600 dark:text-zinc-300">
                                             <IdCard className="h-3.5 w-3.5 text-zinc-400" />
                                             {customer.national_id ?? "—"}
@@ -340,13 +388,16 @@ export default function Search() {
                                             {customer.phone ?? "—"}
                                         </div>
                                         <div className="flex items-center gap-1.5 text-sm text-zinc-600 dark:text-zinc-300">
-                                            <MessageCircle className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+                                            <MessageCircle className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                                             {customer.whatsapp ? (
                                                 <a
                                                     href={`https://wa.me/${customer.whatsapp.replace(/[^0-9]/g, "")}`}
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    className="hover:text-emerald-500 hover:underline transition-colors"
+                                                    onClick={(e) =>
+                                                        e.stopPropagation()
+                                                    }
+                                                    className="transition-colors hover:text-emerald-500 hover:underline"
                                                 >
                                                     {customer.whatsapp}
                                                 </a>
@@ -374,7 +425,7 @@ export default function Search() {
                                     >
                                         <MoreVertical className="h-4 w-4" />
                                     </button>
-                                </Link>
+                                </div>
                             ))}
                         </div>
                     )}

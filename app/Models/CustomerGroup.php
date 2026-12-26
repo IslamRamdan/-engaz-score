@@ -9,7 +9,7 @@ class CustomerGroup extends Pivot
     // تحديد اسم الجدول الوسيط بدقة
     protected $table = 'customer_group';
 
-    // الحقول المسموح بتعبئتها (الحقول القديمة + الجديدة)
+    // الحقول المسموح بتعبئتها (الحقول القديمة + الطبية + المستندات)
     protected $fillable = [
         'customer_id',
         'group_id',
@@ -19,13 +19,21 @@ class CustomerGroup extends Pivot
         'enet_status',
         'e_number',
         'hospital_address',
+        'has_criminal_record', // فيش
+        'has_declaration',     // إقرار
+        'has_qualification',   // مؤهل
+        'has_license',         // رخصة
     ];
 
-    // إذا كنت تريد التعامل مع الحالات كـ Enums أو Casts مستقبلاً (اختياري)
+    // Casts للحقول
     protected $casts = [
-        'medical_status' => 'string',
-        'lab_status' => 'string',
-        'enet_status' => 'string',
-        'hospital_address' => 'string',
+        'medical_status'    => 'string',
+        'lab_status'        => 'string',
+        'enet_status'       => 'string',
+        'hospital_address'  => 'string',
+        'has_criminal_record' => 'boolean',
+        'has_declaration'     => 'boolean',
+        'has_qualification'   => 'boolean',
+        'has_license'         => 'boolean',
     ];
 }

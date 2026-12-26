@@ -19,7 +19,6 @@ use App\Http\Controllers\Visa\VisaController;
 use App\Models\Bag;
 use App\Models\Customer;
 use App\Models\Delegate;
-use App\Models\Entry;
 use App\Models\Group;
 use App\Models\Visa;
 use Illuminate\Foundation\Application;
