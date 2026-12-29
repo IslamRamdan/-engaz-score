@@ -138,6 +138,7 @@ class VisaController extends Controller
                     'customers' => function ($q) {
                         $q->select('customers.*')
                             ->withPivot(
+                                'id',
                                 'medical_status',
                                 'medical_token',
                                 'lab_status',
@@ -149,6 +150,7 @@ class VisaController extends Controller
                                 'has_qualification',
                                 'has_license',
                             )
+                            ->orderByPivot('id')
                             ->withSum('entries as total_credit', 'credit')
                             ->withSum('entries as total_debit', 'debit')
                             ->selectSub(
@@ -175,7 +177,10 @@ class VisaController extends Controller
 
                 return $row;
             });
-        });
+        })
+            // ترتيب كل الصفوف حسب ترتيب الإضافة (id الـ pivot)
+            ->sortBy(fn($row) => $row->pivot->id)
+            ->values();
 
         // تجميع المجموعات لكل عميل مع الإبقاء على التكرار كصفوف مستقلة
         $groupsByCustomer = $flatCustomers->groupBy('id');

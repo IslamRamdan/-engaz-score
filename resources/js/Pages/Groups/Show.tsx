@@ -32,6 +32,17 @@ import {
     Archive,
     FileHeart,
     BarChart3,
+    // أيقونات مودال الحالة
+    Car,
+    Check,
+    FileBadge,
+    Fingerprint,
+    GraduationCap,
+    HeartPulse,
+    MonitorCheck,
+    BookUser,
+    PlaneTakeoff,
+    User,
 } from "lucide-react";
 import { useForm } from "@inertiajs/react";
 
@@ -39,6 +50,7 @@ type MedicalStatus = "booked" | "fit" | "unfit" | null;
 type LabStatus = "booked" | "positive" | "negative" | null;
 type EnetStatus = "booked" | "not_booked" | null;
 export interface CustomerGroupPivot {
+    id: number;
     customer_id: number;
     group_id: number;
     medical_status: "booked" | "fit" | "unfit" | null;
@@ -51,6 +63,9 @@ export interface CustomerGroupPivot {
     has_declaration: boolean;
     has_qualification: boolean;
     has_license: boolean;
+    has_personal_photo: boolean;
+    has_passport: boolean;
+    has_travel_cancellation: boolean;
     created_at?: string;
     updated_at?: string;
 }
@@ -192,6 +207,9 @@ export default function Show({
         has_declaration: boolean;
         has_qualification: boolean;
         has_license: boolean;
+        has_personal_photo: boolean;
+        has_passport: boolean;
+        has_travel_cancellation: boolean;
     }>({
         medical_status: null,
         medical_token: "",
@@ -203,6 +221,9 @@ export default function Show({
         has_declaration: false,
         has_qualification: false,
         has_license: false,
+        has_personal_photo: false,
+        has_passport: false,
+        has_travel_cancellation: false,
     });
 
     const isAllSelected =
@@ -1637,7 +1658,7 @@ export default function Show({
                                                                 </p>
                                                             )}
                                                             <span className="inline-block text-[10px] px-1.5 py-0.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 rounded font-mono">
-                                                                #{c.id}
+                                                                #{c.pivot?.id}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -1848,6 +1869,14 @@ export default function Show({
                                                                     "has_license",
                                                                     "رخصة",
                                                                 ],
+                                                                [
+                                                                    "has_personal_photo",
+                                                                    "صورة",
+                                                                ],
+                                                                [
+                                                                    "has_passport",
+                                                                    "جواز",
+                                                                ],
                                                             ] as const
                                                         ).filter(
                                                             ([key]) =>
@@ -2032,6 +2061,24 @@ export default function Show({
                                                                                             .pivot
                                                                                             ?.has_license,
                                                                                     ),
+                                                                                has_personal_photo:
+                                                                                    Boolean(
+                                                                                        c
+                                                                                            .pivot
+                                                                                            ?.has_personal_photo,
+                                                                                    ),
+                                                                                has_passport:
+                                                                                    Boolean(
+                                                                                        c
+                                                                                            .pivot
+                                                                                            ?.has_passport,
+                                                                                    ),
+                                                                                has_travel_cancellation:
+                                                                                    Boolean(
+                                                                                        c
+                                                                                            .pivot
+                                                                                            ?.has_travel_cancellation,
+                                                                                    ),
                                                                             },
                                                                         );
 
@@ -2042,7 +2089,8 @@ export default function Show({
                                                                     className="w-full flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-lg text-info-600 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
                                                                 >
                                                                     <FileHeart className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />{" "}
-                                                                    عرض الحالة
+                                                                    الاوراق
+                                                                    والحجوزات
                                                                 </button>
                                                                 <Link
                                                                     // @ts-ignore
@@ -2386,209 +2434,389 @@ export default function Show({
                     </div>
                 </div>
             )}
+
             {statusModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 backdrop-blur-sm transition-opacity">
-                    <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl p-6 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto transform transition-all">
+                    <div
+                        dir="rtl"
+                        className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl p-5 w-full max-w-6xl mx-4 max-h-[95vh] overflow-y-auto"
+                    >
                         {/* الهيدر */}
-                        <div className="flex items-center justify-between mb-6 pb-3 border-b border-zinc-100 dark:border-zinc-800">
-                            <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-50 flex items-center gap-2">
-                                <span className="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse"></span>
-                                تحديث بيانات العميل الطبية
-                            </h2>
-                            <button
-                                onClick={() => setStatusModal(null)}
-                                className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 p-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
-                            >
-                                ✕
-                            </button>
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800 pb-3">
+                            <div className="min-w-0">
+                                <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                                    الاوراق والحجوزات الخاصة بالعميل
+                                </p>
+                                <div className="mt-1 flex flex-wrap items-center gap-2">
+                                    <h2 className="break-words text-xl font-black text-zinc-900 dark:text-zinc-50">
+                                        {statusModal.name_ar}
+                                    </h2>
+                                    <span className="rounded-md bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 font-mono text-xs text-zinc-500">
+                                        #{statusModal.pivot?.id}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="ms-auto flex shrink-0 items-center gap-2">
+                                <label
+                                    className={`flex h-10 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm font-bold transition ${
+                                        data.has_travel_cancellation
+                                            ? "border-red-600 bg-red-600 text-white"
+                                            : "border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:border-red-300 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                                    }`}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={data.has_travel_cancellation}
+                                        onChange={(e) =>
+                                            setData(
+                                                "has_travel_cancellation",
+                                                e.target.checked,
+                                            )
+                                        }
+                                        className="sr-only peer"
+                                    />
+                                    <PlaneTakeoff className="h-4 w-4 peer-focus-visible:animate-pulse" />
+                                    {data.has_travel_cancellation
+                                        ? "تم إلغاء السفر"
+                                        : "إلغاء السفر"}
+                                </label>
+                                <button
+                                    type="button"
+                                    onClick={() => setStatusModal(null)}
+                                    aria-label="إغلاق"
+                                    className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
+                                >
+                                    ✕
+                                </button>
+                            </div>
                         </div>
 
-                        {/* الحقول الإدخالية */}
-                        <div className="space-y-5">
-                            {/* قسم الكشف الطبي */}
-                            <div className="bg-zinc-50 dark:bg-zinc-800/60 p-4 rounded-xl border border-zinc-100 dark:border-zinc-800/60 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div className="flex flex-col gap-1.5">
-                                    <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                                        الكشف الطبي
-                                    </label>
-                                    <select
-                                        value={data.medical_status ?? ""}
-                                        onChange={(e) =>
-                                            setData(
-                                                "medical_status",
-                                                e.target.value === ""
-                                                    ? null
-                                                    : (e.target.value as
-                                                          | "booked"
-                                                          | "fit"
-                                                          | "unfit"),
-                                            )
-                                        }
-                                        className="w-full text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
-                                    >
-                                        <option value="">
-                                            في انتظار الحجز
-                                        </option>
-                                        <option value="booked">تم الحجز</option>
-                                        <option value="fit">لائق طبياً</option>
-                                        <option value="unfit">غير لائق</option>
-                                    </select>
-                                </div>
-
-                                {data.medical_status === "booked" && (
-                                    <div className="flex flex-col gap-1.5">
-                                        <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                                            رقم التوكن
-                                        </label>
-                                        <input
-                                            type="text"
-                                            placeholder="أدخل رقم التوكن"
-                                            value={data.medical_token || ""}
-                                            onChange={(e) =>
-                                                setData(
-                                                    "medical_token",
-                                                    e.target.value,
-                                                )
-                                            }
-                                            className="w-full text-sm border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
-                                        />
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* قسم المعامل والنت */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div className="flex flex-col gap-1.5">
-                                    <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                                        المعامل
-                                    </label>
-                                    <select
-                                        value={data.lab_status ?? ""}
-                                        onChange={(e) =>
-                                            setData(
-                                                "lab_status",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className="w-full text-sm border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
-                                    >
-                                        <option value="">-- غير محدد --</option>
-                                        <option value="booked">
-                                            في انتظار النتيجة
-                                        </option>
-                                        <option value="negative">سلبي</option>
-                                        <option value="positive">إيجابي</option>
-                                    </select>
-                                </div>
-
-                                <div className="flex flex-col gap-1.5">
-                                    <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                                        إنجاز (النت)
-                                    </label>
-                                    <select
-                                        value={data.enet_status || "not_booked"}
-                                        onChange={(e) =>
-                                            setData(
-                                                "enet_status",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className="w-full text-sm border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200"
-                                    >
-                                        <option value="not_booked">
-                                            غير محجوز
-                                        </option>
-                                        <option value="booked">تم الحجز</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            {/* حقل E Number */}
-                            {data.enet_status === "booked" && (
-                                <div className="flex flex-col gap-1.5">
-                                    <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                                        E Number
-                                    </label>
-                                    <input
-                                        type="text"
-                                        placeholder="E-00000000"
-                                        value={data.e_number || ""}
-                                        onChange={(e) =>
-                                            setData("e_number", e.target.value)
-                                        }
-                                        className="w-full text-sm font-mono border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200 text-left"
-                                        dir="ltr"
-                                    />
-                                </div>
-                            )}
-
-                            {/* حقل عنوان المستشفى الجديد */}
-                            {data.medical_status === "booked" && (
-                                <div className="flex flex-col gap-1.5">
-                                    <label className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
-                                        عنوان المستشفى
-                                    </label>
-                                    <textarea
-                                        placeholder="أدخل عنوان المستشفى"
-                                        rows={3} // عدد الأسطر الافتراضية
-                                        value={data.hospital_address || ""}
-                                        onChange={(e) =>
-                                            setData(
-                                                "hospital_address",
-                                                e.target.value,
-                                            )
-                                        }
-                                        className="w-full text-sm border border-zinc-200 dark:border-zinc-750 bg-white dark:bg-zinc-900 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition text-zinc-800 dark:text-zinc-200 resize-none"
-                                    />
-                                </div>
-                            )}
-
-                            {/* المستندات المستلمة */}
-                            <div className="space-y-2">
-                                <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                        {/* كل البيانات تتقفل لو السفر اتلغى */}
+                        <fieldset
+                            disabled={data.has_travel_cancellation}
+                            className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-2 disabled:opacity-50 disabled:[&_*]:cursor-not-allowed"
+                        >
+                            <div className="min-w-0">
+                                {/* المستندات المستلمة */}
+                                <p className="mb-3 text-base font-bold text-zinc-900 dark:text-zinc-100">
                                     المستندات المستلمة
                                 </p>
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                     {(
                                         [
-                                            ["has_criminal_record", "فيش"],
-                                            ["has_declaration", "إقرار"],
-                                            ["has_qualification", "مؤهل"],
-                                            ["has_license", "رخصة"],
+                                            [
+                                                "has_criminal_record",
+                                                "فيش جنائي",
+                                                Fingerprint,
+                                            ],
+                                            [
+                                                "has_declaration",
+                                                "إقرار الشهر العقاري",
+                                                FileBadge,
+                                            ],
+                                            [
+                                                "has_qualification",
+                                                "المؤهل الدراسي",
+                                                GraduationCap,
+                                            ],
+                                            [
+                                                "has_license",
+                                                "رخصة القيادة",
+                                                Car,
+                                            ],
+                                            [
+                                                "has_personal_photo",
+                                                "صورة شخصية",
+                                                User,
+                                            ],
+                                            [
+                                                "has_passport",
+                                                "جواز السفر",
+                                                BookUser,
+                                            ],
                                         ] as const
-                                    ).map(([key, label]) => (
+                                    ).map(([key, label, Icon]) => (
                                         <label
                                             key={key}
-                                            className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-sm font-semibold text-zinc-700 dark:text-zinc-300 cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-700 transition"
+                                            className={`relative flex items-center gap-3 rounded-xl border px-3 py-3 cursor-pointer transition ${
+                                                data[key]
+                                                    ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40"
+                                                    : "border-zinc-200 dark:border-zinc-700 hover:border-emerald-300 dark:hover:border-emerald-700"
+                                            }`}
                                         >
                                             <input
                                                 type="checkbox"
-                                                checked={data[key]}
+                                                checked={!!data[key]}
                                                 onChange={(e) =>
                                                     setData(
                                                         key,
                                                         e.target.checked,
                                                     )
                                                 }
-                                                className="w-4 h-4 rounded border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 text-emerald-600 accent-emerald-600 focus:ring-emerald-500"
+                                                className="w-6 h-6 shrink-0 rounded-md border-zinc-200 dark:border-zinc-600 dark:bg-zinc-800 text-emerald-600 accent-emerald-600 focus:ring-emerald-500/30"
                                             />
-                                            <span>{label}</span>
+                                            <span className="flex-1">
+                                                <span className="block text-base font-bold text-zinc-900 dark:text-zinc-100">
+                                                    {label}
+                                                </span>
+                                                <span className="block text-xs text-zinc-500 dark:text-zinc-400">
+                                                    {data[key]
+                                                        ? "مستلم"
+                                                        : "لسه ناقص"}
+                                                </span>
+                                            </span>
+                                            <Icon
+                                                className="w-10 h-10 shrink-0 text-zinc-400"
+                                                strokeWidth={1.5}
+                                            />
+                                            {/* الطرف المطوي */}
+                                            <span className="absolute bottom-0 left-0 w-3.5 h-3.5 rounded-bl-xl rounded-tr-md bg-zinc-100 dark:bg-zinc-800 border-t border-r border-zinc-200 dark:border-zinc-700"></span>
                                         </label>
                                     ))}
                                 </div>
                             </div>
-                        </div>
+
+                            <div className="min-w-0">
+                                {/* الكشف والتحاليل والحجز */}
+                                <p className="mb-3 text-base font-bold text-zinc-900 dark:text-zinc-100">
+                                    الكشف والتحاليل والحجز
+                                </p>
+                                <div className="space-y-2.5">
+                                    {[
+                                        {
+                                            key: "medical",
+                                            title: "الكشف الطبي",
+                                            hint: "الورقة بتتستلم لما النتيجة تبقى لائق طبياً",
+                                            Icon: HeartPulse,
+                                            showBox: true,
+                                            done: data.medical_status === "fit",
+                                            value: data.medical_status ?? "",
+                                            options: [
+                                                ["", "في انتظار الحجز"],
+                                                ["booked", "تم الحجز"],
+                                                ["fit", "لائق طبياً"],
+                                                ["unfit", "غير لائق"],
+                                            ],
+                                            onSelect: (value: string) =>
+                                                setData(
+                                                    "medical_status",
+                                                    value === ""
+                                                        ? null
+                                                        : (value as
+                                                              | "booked"
+                                                              | "fit"
+                                                              | "unfit"),
+                                                ),
+                                        },
+                                        {
+                                            key: "lab",
+                                            title: "تحليل المعامل",
+                                            hint: "الورقة بتتستلم لما النتيجة تبقى سلبي",
+                                            Icon: FlaskConical,
+                                            showBox: true,
+                                            done:
+                                                data.lab_status === "negative",
+                                            value: data.lab_status ?? "",
+                                            options: [
+                                                ["", "غير محدد"],
+                                                ["booked", "في انتظار النتيجة"],
+                                                ["negative", "سلبي"],
+                                                ["positive", "إيجابي"],
+                                            ],
+                                            onSelect: (value: string) =>
+                                                setData("lab_status", value),
+                                        },
+                                        {
+                                            key: "enet",
+                                            title: "إنجاز (النت)",
+                                            hint: "حجز بس، من غير ورق ولا ملصق",
+                                            Icon: MonitorCheck,
+                                            showBox: false,
+                                            done: false,
+                                            value:
+                                                data.enet_status ||
+                                                "not_booked",
+                                            options: [
+                                                ["not_booked", "غير محجوز"],
+                                                ["booked", "تم الحجز"],
+                                            ],
+                                            onSelect: (value: string) =>
+                                                setData("enet_status", value),
+                                        },
+                                    ].map(
+                                        ({
+                                            key,
+                                            title,
+                                            hint,
+                                            Icon,
+                                            showBox,
+                                            done,
+                                            value,
+                                            options,
+                                            onSelect,
+                                        }) => (
+                                            <div
+                                                key={key}
+                                                className="relative rounded-xl border border-zinc-200 dark:border-zinc-700 px-3 py-3"
+                                            >
+                                                <div className="flex flex-wrap items-center gap-3">
+                                                    {showBox && (
+                                                        <span
+                                                            className={`flex items-center justify-center w-6 h-6 shrink-0 rounded-md border border-dashed ${
+                                                                done
+                                                                    ? "border-emerald-500 bg-emerald-500 text-white"
+                                                                    : "border-zinc-200 dark:border-zinc-600"
+                                                            }`}
+                                                        >
+                                                            {done && (
+                                                                <Check className="w-4 h-4" />
+                                                            )}
+                                                        </span>
+                                                    )}
+                                                    <div className="flex-1 min-w-[10rem]">
+                                                        <p className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                                                            {title}
+                                                        </p>
+                                                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                                                            {hint}
+                                                        </p>
+                                                    </div>
+                                                    <Icon
+                                                        className="w-10 h-10 shrink-0 text-zinc-400"
+                                                        strokeWidth={1.5}
+                                                    />
+                                                    <div className="flex w-full overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 divide-x divide-x-reverse divide-zinc-200 dark:divide-zinc-700">
+                                                        {options.map(
+                                                            ([
+                                                                optionValue,
+                                                                label,
+                                                            ]) => (
+                                                                <button
+                                                                    key={
+                                                                        optionValue
+                                                                    }
+                                                                    type="button"
+                                                                    aria-pressed={
+                                                                        value ===
+                                                                        optionValue
+                                                                    }
+                                                                    onClick={() =>
+                                                                        onSelect(
+                                                                            optionValue,
+                                                                        )
+                                                                    }
+                                                                    className={`flex-1 px-2 py-1.5 text-xs sm:text-sm font-semibold transition ${
+                                                                        value ===
+                                                                        optionValue
+                                                                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                                                            : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                                                                    }`}
+                                                                >
+                                                                    {label}
+                                                                </button>
+                                                            ),
+                                                        )}
+                                                    </div>
+                                                </div>
+
+                                                {/* رقم التوكن وعنوان المستشفى */}
+                                                {key === "medical" &&
+                                                    data.medical_status ===
+                                                        "booked" && (
+                                                        <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                                            <label className="flex flex-col gap-1.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                                                رقم التوكن
+                                                                <input
+                                                                    type="text"
+                                                                    placeholder="أدخل رقم التوكن"
+                                                                    value={
+                                                                        data.medical_token ||
+                                                                        ""
+                                                                    }
+                                                                    onChange={(
+                                                                        e,
+                                                                    ) =>
+                                                                        setData(
+                                                                            "medical_token",
+                                                                            e
+                                                                                .target
+                                                                                .value,
+                                                                        )
+                                                                    }
+                                                                    className="w-full text-sm font-normal border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                                                                />
+                                                            </label>
+                                                            <label className="flex flex-col gap-1.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                                                عنوان المستشفى
+                                                                <textarea
+                                                                    placeholder="أدخل عنوان المستشفى"
+                                                                    rows={1}
+                                                                    value={
+                                                                        data.hospital_address ||
+                                                                        ""
+                                                                    }
+                                                                    onChange={(
+                                                                        e,
+                                                                    ) =>
+                                                                        setData(
+                                                                            "hospital_address",
+                                                                            e
+                                                                                .target
+                                                                                .value,
+                                                                        )
+                                                                    }
+                                                                    className="w-full text-sm font-normal resize-none border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                                                                />
+                                                            </label>
+                                                        </div>
+                                                    )}
+
+                                                {/* E Number */}
+                                                {key === "enet" &&
+                                                    data.enet_status ===
+                                                        "booked" && (
+                                                        <label className="mt-3 flex flex-col gap-1.5 text-sm font-semibold text-zinc-700 dark:text-zinc-300">
+                                                            E Number
+                                                            <input
+                                                                type="text"
+                                                                placeholder="E-00000000"
+                                                                dir="ltr"
+                                                                value={
+                                                                    data.e_number ||
+                                                                    ""
+                                                                }
+                                                                onChange={(e) =>
+                                                                    setData(
+                                                                        "e_number",
+                                                                        e.target
+                                                                            .value,
+                                                                    )
+                                                                }
+                                                                className="w-full text-sm font-mono font-normal text-left border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
+                                                            />
+                                                        </label>
+                                                    )}
+
+                                                <span className="absolute bottom-0 left-0 w-3.5 h-3.5 rounded-bl-xl rounded-tr-md bg-zinc-100 dark:bg-zinc-800 border-t border-r border-zinc-200 dark:border-zinc-700"></span>
+                                            </div>
+                                        ),
+                                    )}
+                                </div>
+                            </div>
+                        </fieldset>
 
                         {/* أزرار التحكم */}
-                        <div className="flex justify-end gap-3 mt-8 pt-4 border-t border-zinc-100 dark:border-zinc-800">
+                        <div className="flex justify-end gap-3 mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800">
                             <button
+                                type="button"
                                 onClick={() => setStatusModal(null)}
                                 className="px-4 py-2 text-sm font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl transition-all"
                             >
                                 إلغاء
                             </button>
-
                             <button
+                                type="button"
                                 disabled={processing}
                                 onClick={() => {
                                     put(
@@ -2603,7 +2831,7 @@ export default function Show({
                                         },
                                     );
                                 }}
-                                className="px-5 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl shadow-sm shadow-emerald-500/10 transition-all flex items-center gap-1.5"
+                                className="px-5 py-2 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all flex items-center gap-1.5"
                             >
                                 {processing ? (
                                     <>

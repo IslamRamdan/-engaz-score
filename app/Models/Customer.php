@@ -159,9 +159,13 @@ class Customer extends Model
                 'has_declaration',
                 'has_qualification',
                 'has_license',
+                'has_personal_photo',
+                'has_passport',
+                'has_travel_cancellation',
             ])
             ->withTimestamps();
     }
+
 
     /**
      * جلب جميع الحقائب التي ينتمي إليها هذا العميل
